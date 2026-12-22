@@ -443,7 +443,7 @@ void ViewRenderer::render(uint8_t *pScreenBuffer, int iBufferPitch)
 		s.thingsThisFrame = false;
 	}
 	const float floor = sectorAt(view)->floorHeight;
-	if (fall > 0 || feet > floor + 3) { fall -= tic * tic * 3; feet = std::min(feet + fall, sectorAt(view)->ceilingHeight - player_height); }	// In the air. Anything closer than 3 is just the floor moving.
+	if (fall > 0 || feet > floor + 3) { fall = std::min(fall - tic * tic * 3, sectorAt(view)->ceilingHeight - player_height - feet); feet += fall; }	// In the air. Anything closer than 3 is just the floor moving.
 	if (feet < floor || (fall <= 0 && feet <= floor + 3)) { dip = std::min(dip + floor - feet, 24.f); feet = floor; fall = std::max(fall, 0.f); }	// On the ground. Feet get there at once, eyes catch up.
 	dip *= 0.8f;
 	const float mx = view.x - lastx, my = view.y - lasty, c = bobc * 0.9797959f - bobs * 0.2f;	// Turn by the angle whose sine is 0.2. Once round is 31 frames.

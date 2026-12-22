@@ -26,8 +26,8 @@ int main(int argc, char* argv[])
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {
 			if (event.type == SDL_MOUSEMOTION) { engine.rotateBy(-0.1 * event.motion.xrel * rotateSpeed);	engine.updatePitch(0.01 * event.motion.yrel); }
-			else if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_e) engine.use();
-			else if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_SPACE && !event.key.repeat) engine.jump();
+			else if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_e && !event.key.repeat) engine.use();
+			else if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_SPACE) engine.jump();
 			else if (event.type == SDL_QUIT || (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE)) isOver = true;
 		}
 		

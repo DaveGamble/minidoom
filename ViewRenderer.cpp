@@ -84,13 +84,13 @@ ViewRenderer::ViewRenderer(int renderXSize, int renderYSize, const char *wadname
 	
 	auto addLinedef = [](Linedef &l, Sidedef *s) { if (s && s->sector) s->sector->linedefs.push_back(&l); };
 	for (int i = 0; i < linedefs.size(); i++) { addLinedef(linedefs[i], linedefs[i].rSidedef); addLinedef(linedefs[i], linedefs[i].lSidedef); }
+	for (Linedef &l : linedefs) if (l.type && l.tag) for (Sector &s : sectors) if (s.tag == l.tag) l.targets.push_back(&s);
 	for (Sector &s : sectors)
 	{
 		if (!s.type) continue;	// Skip these.
 		uint16_t minlight = s.lightlevel;
 		for (Linedef *l : s.linedefs)
 		{
-			if (l->tag == s.tag) l->targets.push_back(&s);
 			if (l->lSidedef && l->lSidedef->sector && l->lSidedef->sector != &s) minlight = std::min(minlight, l->lSidedef->sector->lightlevel);
 			if (l->rSidedef && l->rSidedef->sector && l->rSidedef->sector != &s) minlight = std::min(minlight, l->rSidedef->sector->lightlevel);
 		}

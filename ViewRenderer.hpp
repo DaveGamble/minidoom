@@ -84,6 +84,7 @@ public:
 	void moveBy(float fwd, float side);
 	void updatePitch(float dp);
 	void use();
+	bool loadMap(const char *mapName);
 	bool didLoadOK() const {return didload;}
 
 protected:

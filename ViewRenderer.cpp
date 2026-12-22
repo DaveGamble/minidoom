@@ -33,7 +33,16 @@ ViewRenderer::ViewRenderer(int renderXSize, int renderYSize, const char *wadname
 	for (int i = 0; i < 34; i++) memcpy(lights[i], ll.data() + 256 * i, 256);
 	std::vector<uint8_t> pp = wad.getLumpNamed("PLAYPAL");
 	for (int i = 0; i < 256; i++) pal[i] = (pp[i * 3 + 0] << 24) | (pp[i * 3 + 1] << 16) | (pp[i * 3 + 2] << 8) | 255;
+	weapon = wad.getPatch("PISGA0");
+	didload = loadMap(mapName);
+}
+
+bool ViewRenderer::loadMap(const char *mapName)
+{
 	int li = wad.findLumpByName(mapName);
+	if (li == -1) return false;	// No such map, so stay on this one.
+	things.clear(); sectors.clear(); sidedefs.clear(); linedefs.clear(); segs.clear(); subsectors.clear(); nodes.clear();
+
 	std::vector<uint8_t> data; const uint8_t *ptr; size_t size;
 	auto seek = [&](const char *name) { data = wad.getLumpNamed(name, li); ptr = data.data(); size = data.size(); return ptr; };
 	
@@ -147,8 +156,7 @@ ViewRenderer::ViewRenderer(int renderXSize, int renderYSize, const char *wadname
 	}
 	view.z = 41;
 	view.pitch = 0;
-	weapon = wad.getPatch("PISGA0");
-	didload = true;
+	return true;
 }
 
 ViewRenderer::~ViewRenderer() {delete[] screenBuffer;}

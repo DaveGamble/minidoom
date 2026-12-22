@@ -233,6 +233,53 @@ void ViewRenderer::moveBy(float fwd, float side)
 	}
 
 	// Process triggers!
+	for (const Linedef *l : triggers) trigger(l);
+}
+
+void ViewRenderer::trigger(const Linedef *l)
+{
+	for (Sector *s : l->targets)
+	{
+		// What's next door?
+		int lowFloor = s->floorHeight, highFloor = -500, lowCeiling = INT16_MAX;
+		for (const Linedef *edge : s->linedefs) for (const Sidedef *side : {edge->lSidedef, edge->rSidedef})
+		{
+			if (!side || side->sector == s) continue;
+			lowFloor = std::min(lowFloor, (int)side->sector->floorHeight);
+			highFloor = std::max(highFloor, (int)side->sector->floorHeight);
+			lowCeiling = std::min(lowCeiling, (int)side->sector->ceilingHeight);
+		}
+
+		auto start = [](Motion &m, Motion next) { if (!m.speed) m = next; };	// If it's already on the move, leave it be.
+		switch (l->type)
+		{
+			case 88: start(s->floor, {lowFloor, s->floorHeight, 2, 180}); break;	// Lift: down, wait, back up.
+			case 36: start(s->floor, {highFloor + 8, highFloor + 8, 2, 0}); break;	// Floor drops and stays.
+			case 2: start(s->ceiling, {lowCeiling - 4, lowCeiling - 4, 1, 0}); break;	// Door opens and stays.
+			case 90: start(s->ceiling, {lowCeiling - 4, s->floorHeight, 1, 257}); break;	// Door opens, waits, closes.
+		}
+	}
+}
+
+void ViewRenderer::updateSector(Sector &s)
+{
+	auto move = [](int16_t &height, Motion &m)
+	{
+		if (!m.speed) return;
+		if (height < m.to) height = std::min(height + m.speed, m.to);
+		else if (height > m.to) height = std::max(height - m.speed, m.to);
+		else if (m.to == m.back) m.speed = 0;	// Arrived for good.
+		else if (m.wait) m.wait--;
+		else m.to = m.back;	// Head home.
+	};
+	move(s.floorHeight, s.floor);
+	move(s.ceilingHeight, s.ceiling);
+
+	if (s.type == 2 || s.type == 4 || s.type == 12) s.lightlevel = ((frame % 60) < 30) ? s.maxlightlevel : s.minlightlevel;
+	if (s.type == 3 || s.type == 13) s.lightlevel = ((frame % 120) < 60) ? s.maxlightlevel : s.minlightlevel;
+	if (s.type == 1) s.lightlevel = (rand() & 1) ? s.maxlightlevel : s.minlightlevel;
+
+	s.thingsThisFrame = false;
 }
 
 void ViewRenderer::rotateBy(float dt)
@@ -247,9 +294,9 @@ void ViewRenderer::updatePitch(float dp) { view.pitch = clamp(view.pitch - dp, -
 
 void ViewRenderer::render(uint8_t *pScreenBuffer, int iBufferPitch)
 {
-	updatePlayerSubSectorHeight();
-
 	frame++;
+	for (Sector &s : sectors) updateSector(s);
+	updatePlayerSubSectorHeight();
 	texframe = frame / 20;
 	solidWallRanges.clear();
 	solidWallRanges.push_back({INT_MIN, -1});
@@ -257,14 +304,6 @@ void ViewRenderer::render(uint8_t *pScreenBuffer, int iBufferPitch)
 	std::fill(ceilingClipHeight.begin(), ceilingClipHeight.end(), -1);
 	std::fill(floorClipHeight.begin(), floorClipHeight.end(), renderHeight);
 
-	for (Sector &sec : sectors)
-	{
-		sec.thingsThisFrame = false;
-		if (!sec.type) continue;
-		if (sec.type == 2 || sec.type == 4 || sec.type == 12) sec.lightlevel = ((frame % 60) < 30) ? sec.maxlightlevel : sec.minlightlevel;
-		if (sec.type == 3 || sec.type == 13) sec.lightlevel = ((frame % 120) < 60) ? sec.maxlightlevel : sec.minlightlevel;
-		if (sec.type == 1) sec.lightlevel = (rand() & 1) ? sec.maxlightlevel : sec.minlightlevel;
-	}
 	renderBSPNodes((int)nodes.size() - 1);
 	
 	for (int x = 0; x < renderWidth; x++)

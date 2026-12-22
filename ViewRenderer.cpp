@@ -176,8 +176,8 @@ bool ViewRenderer::loadMap(const char *mapName)
 		view.sina = 0.0;
 		for (int i = 0; i < t->angle; i++) rotateBy(M_PI / 180);
 	}
-	view.z = 41;
-	view.pitch = fall = dip = 0;
+	view.pitch = fall = dip = bob = bobs = 0; bobc = 1;
+	lastx = view.x; lasty = view.y;
 	feet = sectorAt(view)->floorHeight;
 	return true;
 }
@@ -444,7 +444,12 @@ void ViewRenderer::render(uint8_t *pScreenBuffer, int iBufferPitch)
 	if (feet > floor + 3) { fall -= tic * tic * 3; feet += fall; }	// In the air. Anything closer than 3 is just the floor moving.
 	if (feet <= floor + 3) { dip = std::min(dip + floor - feet, 24.f); feet = floor; fall = 0; }	// On the ground. Feet get there at once, eyes catch up.
 	dip *= 0.8f;
-	view.z = feet + eye_height - dip;
+	const float mx = view.x - lastx, my = view.y - lasty, c = bobc * 0.9797959f - bobs * 0.2f;	// Turn by the angle whose sine is 0.2. Once round is 31 frames.
+	bobs = bobs * 0.9797959f + bobc * 0.2f;
+	bobc = c;
+	bob += ((feet > floor ? 0 : std::min(mx * mx + my * my, 64.f) / 16) - bob) * 0.1f;	// Faster is bigger, but ease into it.
+	lastx = view.x; lasty = view.y;
+	view.z = feet + eye_height - dip + bob * bobs;
 	texframe = frame / 20;
 	std::fill(ceilingClipHeight.begin(), ceilingClipHeight.end(), 0);
 	std::fill(floorClipHeight.begin(), floorClipHeight.end(), renderHeight);

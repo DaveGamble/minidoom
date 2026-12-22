@@ -132,6 +132,6 @@ protected:
 	uint8_t lights[34][256], *screenBuffer;
 	int rowlen, frame {0}, texframe {0}, pal[256];
 	Viewpoint view;
-	float feet, fall, dip;
+	float feet, fall, dip, bob, bobc, bobs, lastx, lasty;
 	const Patch *weapon;
 };

@@ -558,7 +558,7 @@ void ViewRenderer::drawSeg(const Seg &seg)
 
 		const float scale = uC + x * uD, dv = 1.f / scale, z = distancePlayerToScreen * dv, skyAng = x * invRenderWidth - 2 * view.angle * M_1_PI;
 		auto yOf = [&](int height) { return horizon + (view.z - height) * scale; };
-		const float yCeiling = yOf(r->ceilingHeight), yFloor = yOf(r->floorHeight), yUpper = l ? yOf(l->ceilingHeight) : 0, yLower = l ? yOf(l->floorHeight) : 0;
+		const float yCeiling = yOf(r->ceilingHeight), yFloor = yOf(r->floorHeight);
 
 		const float u = (uA + x * uB) * dv + tdX;
 		const uint8_t *lut = lit(z);
@@ -600,6 +600,7 @@ void ViewRenderer::drawSeg(const Seg &seg)
 
 		if (l)
 		{
+			const float yUpper = l ? yOf(l->ceilingHeight) : 0, yLower = l ? yOf(l->floorHeight) : 0;
 			int upper = std::min((float)CurrentFloorStart, yUpper), lower = std::max(yLower, (float)top);
 			if (seg.sidedef->middletexture.size() && wallTop < wallBottom && yFloor > yCeiling)
 			{

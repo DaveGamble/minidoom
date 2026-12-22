@@ -275,8 +275,8 @@ void ViewRenderer::moveBy(float fwd, float side)
 
 void ViewRenderer::rotateBy(float dt)
 {
-	const float t = dt / 2, c = view.cosa * (1 - t * t) - view.sina * 2 * t, s = view.sina * (1 - t * t) + view.cosa * 2 * t;
-	const float len = 1 + t * t, renorm = (3 - (c * c + s * s) / (len * len)) / (2 * len);	// Stops rounding errors building up.
+	const float st = clamp(dt, -1.f, 1.f), ct = 1 - st * st / 2;
+	const float c = view.cosa * ct - view.sina * st, s = view.sina * ct + view.cosa * st, renorm = (3 - c * c - s * s) / 2;
 	view.cosa = c * renorm;
 	view.sina = s * renorm;
 }

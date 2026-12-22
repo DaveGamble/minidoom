@@ -623,8 +623,8 @@ void ViewRenderer::drawSeg(const Seg &seg)
 			DrawTexture(seg.sidedef->lowertexture, lower, wallBottom, (flags & kLowerTextureUnpeg) ? yCeiling : yLower);
 			mark(x, 0, std::max(yCeiling, yUpper), z);
 			mark(x, std::min(yFloor, yLower), renderHeight, z);
-			top = std::max(CurrentCeilingEnd, upper);
-			bottom = std::min(CurrentFloorStart, lower);
+			top = (l->sky || seg.sidedef->uppertexture.size()) ? std::max(CurrentCeilingEnd, upper) : CurrentCeilingEnd;	// No texture? Then whatever's behind gets to fill the gap.
+			bottom = seg.sidedef->lowertexture.size() ? std::min(CurrentFloorStart, lower) : CurrentFloorStart;
 		}
 		else
 		{

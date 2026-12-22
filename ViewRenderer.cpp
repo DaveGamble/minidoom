@@ -558,7 +558,8 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 	const float vG = distancePlayerToScreen * (view.z - seg.rSector->floorHeight), vH = distancePlayerToScreen * (seg.rSector->ceilingHeight - view.z);
 	const float vA = cosv - sinv, vB = 2 * sinv * invRenderWidth, vC = view.x - 1, vD = -cosv - sinv, vE = 2 * cosv * invRenderWidth, vF = -view.y;
 	const float horizon = halfRenderHeight + view.pitch * halfRenderHeight;
-
+	auto lit = [&](float z) { return lights[clamp((int)(light_offset + seg.rSector->lightlevel * sector_light_scale + z * light_depth), 0, 31)]; };
+	
 	for (int x = x1; x <= x2; x++)
 	{
 		if (ceilingClipHeight[x] >= floorClipHeight[x]) continue;	// No empty rows left in this column.
@@ -570,8 +571,7 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 		const float yCeiling = yOf(seg.rSector->ceilingHeight), yFloor = yOf(seg.rSector->floorHeight), yUpper = seg.lSector ? yOf(seg.lSector->ceilingHeight) : 0, yLower = seg.lSector ? yOf(seg.lSector->floorHeight) : 0;
 
 		const float u = (uA + x * uB) * iz + tdX;
-		int light = light_offset + seg.rSector->lightlevel * sector_light_scale +  z * light_depth;
-		const uint8_t *lut = lights[clamp(light, 0, 31)];
+		const uint8_t *lut = lit(z);
 
 		auto DrawTexture = [&](const std::vector<const Texture *> &textures, int from, int to, float anchor) {
 			if (!textures.size()) return;
@@ -597,8 +597,7 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 			for (int i = from; i < to; i++)
 			{
 				float z = vG / std::max(i - horizon, 0.1f);
-				int light = light_offset + seg.rSector->lightlevel * sector_light_scale + z * light_depth;
-				screenBuffer[i * rowlen + x] = lights[clamp(light, 0, 31)][flat->pixel(z * (vA + vB * x) + vC, z * (vD + vE * x) + vF)];
+				screenBuffer[i * rowlen + x] = lit(z)[flat->pixel(z * (vA + vB * x) + vC, z * (vD + vE * x) + vF)];
 			}
 		};
 
@@ -612,8 +611,7 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 				for (int i = from; i < to; i++)
 				{
 					float z = vH / (horizon - i);
-					int light = light_offset + seg.rSector->lightlevel * sector_light_scale + z * light_depth;
-					screenBuffer[i * rowlen + x] = lights[clamp(light, 0, 31)][flat->pixel(z * (vA + vB * x) + vC, z * (vD + vE * x) + vF)];
+					screenBuffer[i * rowlen + x] = lit(z)[flat->pixel(z * (vA + vB * x) + vC, z * (vD + vE * x) + vF)];
 				}
 			}
 		};

@@ -579,7 +579,7 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 		auto DrawSky = [&](const Texture *sky, int from, int to) {
 			int tx = (skyAng - floor(skyAng)) * sky->width;
 			if (tx == sky->width) tx = 0;
-			for (int i = std::max(0, from); i < std::min(to, renderHeight); i++)
+			for (int i = from; i < renderHeight; i++)
 			{
 				float ty = clamp((i - horizon + halfRenderHeight) * sky->height * invRenderHeight, -1.f, sky->height - 1.f);
 				screenBuffer[rowlen * i + x] = lights[0][sky->pixel((ty < 0) ? sky->width / 2 : tx, std::max(ty, 0.f))];
@@ -599,18 +599,18 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 		int CurrentCeilingEnd = (vH < 0 && !seg.rSector->sky) ? ceilingClipHeight[x] : std::max(yCeiling, (float)ceilingClipHeight[x]);
 		int CurrentFloorStart = (vG < 0) ? floorClipHeight[x] : std::min(yFloor, (float)floorClipHeight[x]);
 		int ceilbot = std::min(CurrentCeilingEnd, CurrentFloorStart), floortop = std::max(CurrentFloorStart, ceilingClipHeight[x]);
-		int midtop = std::max(std::max(0, ceilbot), ceilingClipHeight[x]), midbot = std::min(floortop, renderHeight);
+		int midtop = std::max(ceilbot, ceilingClipHeight[x]), midbot = floortop;
 		
-		drawFlat(seg.rSector->floortexture, std::max((int)horizon, floortop), std::min(floorClipHeight[x], renderHeight), (view.z - seg.rSector->floorHeight));
-		if (seg.rSector->sky)	DrawSky(seg.rSector->sky, std::max(0, ceilingClipHeight[x]), ceilbot);
-		else drawFlat(seg.rSector->ceilingtexture, std::max(0, ceilingClipHeight[x]), std::min(ceilbot, (int)horizon), (seg.rSector->ceilingHeight - view.z));
+		drawFlat(seg.rSector->floortexture, std::max((int)horizon, floortop), floorClipHeight[x], (view.z - seg.rSector->floorHeight));
+		if (seg.rSector->sky)	DrawSky(seg.rSector->sky, ceilingClipHeight[x], ceilbot);
+		else drawFlat(seg.rSector->ceilingtexture, ceilingClipHeight[x], std::min(ceilbot, (int)horizon), (seg.rSector->ceilingHeight - view.z));
 
 		if (seg.lSector)
 		{
 			int upper = std::min((float)CurrentFloorStart, yUpper), lower = std::max(yLower, (float)ceilingClipHeight[x]);
 			if (seg.sidedef->middletexture.size() && midtop < midbot && yFloor > yCeiling)
 			{
-				int top = std::max(std::max(upper, ceilbot), 0), bot = std::min(std::min(lower, floortop), renderHeight);
+				int top = std::max(upper, ceilbot), bot = std::min(lower, floortop);
 				const Texture *tex = seg.sidedef->middletexture[texframe % seg.sidedef->middletexture.size()];
 				float v = -std::max(yUpper, yCeiling) * dv;
 				if (flags & kLowerTextureUnpeg) v = tex->height -std::min(yLower, yFloor) * dv;

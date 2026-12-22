@@ -108,7 +108,7 @@ protected:
 	bool isPointOnLeftSide(const Viewpoint &v, int node) const;
 	
 	void renderBSPNodes(int iNodeID);
-	void addWallInFOV(const Seg &seg);
+	void drawSeg(const Seg &seg);
 	void addThing(const Thing &thing, const Seg &seg);
 	void mark(int x, int from, int to, float z) { if (to >= from) renderMarks[x].push_back({from, to, z}); }
 	

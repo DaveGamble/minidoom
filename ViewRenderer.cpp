@@ -511,7 +511,7 @@ void ViewRenderer::addThing(const Thing &thing, const Seg &seg)
 			renderLaters[x1].push_back({patch, (int)u, (int)y1, (int)y2, 0, dv, tz, lights[light]});
 }
 
-void ViewRenderer::addWallInFOV(const Seg &seg)
+void ViewRenderer::drawSeg(const Seg &seg)
 {
 	if (seg.rSector && !seg.rSector->thingsThisFrame)
 	{
@@ -545,10 +545,9 @@ void ViewRenderer::addWallInFOV(const Seg &seg)
 	
 	const int16_t flags = seg.linedef->flags;
 	const float tdX = seg.sidedef->dx + seg.offset, tdY = seg.sidedef->dy;
-	const float sinv = view.sina, cosv = view.cosa;
 	const float inorm = 1.f / (ux1 * z2 - z1 * ux2);
 	const float uA = distancePlayerToScreen * (ux1 + z1) * seg.len * inorm, uB = -z1 * seg.len * inorm, uC = distancePlayerToScreen * (ux1 - ux2 + z1 - z2) * inorm, uD = (z2 - z1) * inorm;
-	const float vA = cosv - sinv, vB = 2 * sinv * invRenderWidth, vC = view.x - 1, vD = -cosv - sinv, vE = 2 * cosv * invRenderWidth, vF = -view.y;
+	const float vA = ca - sa, vB = 2 * sa * invRenderWidth, vC = view.x - 1, vD = -ca - sa, vE = 2 * ca * invRenderWidth, vF = -view.y;
 	const float horizon = halfRenderHeight + view.pitch * halfRenderHeight;
 	auto lit = [&](float z) { return lights[clamp((int)(light_offset + seg.rSector->lightlevel * sector_light_scale + z * light_depth), 0, 31)]; };
 	
@@ -650,7 +649,7 @@ void ViewRenderer::renderBSPNodes(int iNodeID)
 	if (iNodeID & kSubsectorIdentifier) // Masking all the bits exipt the last one to check if this is a subsector
 	{
 		iNodeID &= ~kSubsectorIdentifier;
-		for (int i = 0; i < subsectors[iNodeID].numSegs; i++) addWallInFOV(segs[subsectors[iNodeID].firstSeg + i]);
+		for (int i = 0; i < subsectors[iNodeID].numSegs; i++) drawSeg(segs[subsectors[iNodeID].firstSeg + i]);
 		return;
 	}
 	const bool left = isPointOnLeftSide(view, iNodeID);

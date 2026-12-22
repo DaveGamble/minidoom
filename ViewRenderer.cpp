@@ -549,9 +549,6 @@ void ViewRenderer::addWallInFOV(const Seg &seg)
 void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, float ux1, float ux2, float z1, float z2)
 {
 	const int16_t flags = seg.linedef->flags;
-	const float roomHeight = seg.rSector->ceilingHeight - seg.rSector->floorHeight;
-	const float lrFloor = seg.lSector ? seg.lSector->floorHeight - seg.rSector->floorHeight : 0;
-	const float rlCeiling = seg.lSector ? seg.rSector->ceilingHeight - seg.lSector->ceilingHeight : 0;
 	const float tdX = seg.sidedef->dx + seg.offset, tdY = seg.sidedef->dy;
 	const float sinv = view.sina, cosv = view.cosa;
 	const float seglen = seg.len;
@@ -568,7 +565,7 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 
 		const float iz = 1.f / (uC + x * uD);
 		const float z = zscalar * iz;
-		const float scale = distancePlayerToScreen / z, skyAng = x * invRenderWidth - 2 * view.angle * M_1_PI;
+		const float scale = distancePlayerToScreen / z, skyAng = x * invRenderWidth - 2 * view.angle * M_1_PI, dv = -distanceToNormal * iz;
 		auto yOf = [&](int height) { return horizon + (view.z - height) * scale; };
 		const float yCeiling = yOf(seg.rSector->ceilingHeight), yFloor = yOf(seg.rSector->floorHeight), yUpper = seg.lSector ? yOf(seg.lSector->ceilingHeight) : 0, yLower = seg.lSector ? yOf(seg.lSector->floorHeight) : 0;
 
@@ -576,17 +573,11 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 		int light = light_offset + seg.rSector->lightlevel * sector_light_scale +  z * light_depth;
 		const uint8_t *lut = lights[clamp(light, 0, 31)];
 
-		auto DrawTexture = [&](const std::vector<const Texture *> &textures, int from, int to, float a, float b, float dv, int stage) {
+		auto DrawTexture = [&](const std::vector<const Texture *> &textures, int from, int to, float anchor) {
 			if (!textures.size()) return;
 			const Texture *texture = textures[texframe % textures.size()];
 			if (!texture || to <= from) return;
-			dv /= (b - a);
-			float v = -a * dv;
-			if (stage == 0 && !(flags & kUpperTextureUnpeg)) v = -b * dv;// top
-			if (stage == 1 && (flags & kLowerTextureUnpeg)) v = -yFloor * dv; // middle
-			if (stage == 2 && (flags & kLowerTextureUnpeg)) v = -yCeiling * dv; // bottom
-			v += tdY;
-			for (int y = from; y < to; y++) { screenBuffer[rowlen * y + x] = lut[texture->pixel(u, v + y * dv) & 255]; }
+			for (int y = from; y < to; y++) screenBuffer[rowlen * y + x] = lut[texture->pixel(u, (y - anchor) * dv + tdY) & 255];
 		};
 
 		auto DrawSky = [&](const Texture *sky, int from, int to) {
@@ -653,8 +644,8 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 			}
 
 			if (seg.lSector->sky) DrawSky(seg.lSector->sky, ceilbot, upper);
-			else if (seg.sidedef->uppertexture.size()) DrawTexture(seg.sidedef->uppertexture, ceilbot, upper, yCeiling, yUpper, rlCeiling, 0);
-			if (seg.sidedef->lowertexture.size()) DrawTexture(seg.sidedef->lowertexture, lower, floortop, yLower, yFloor, lrFloor, 2);
+			else if (seg.sidedef->uppertexture.size()) DrawTexture(seg.sidedef->uppertexture, ceilbot, upper, (flags & kUpperTextureUnpeg) ? yCeiling : yUpper);
+			if (seg.sidedef->lowertexture.size()) DrawTexture(seg.sidedef->lowertexture, lower, floortop, (flags & kUpperTextureUnpeg) ? yCeiling : yLower);
 			mark(x, 0, std::max(yCeiling, yUpper), z);
 			mark(x, std::min(yFloor, yLower), renderHeight, z);
 			ceilingClipHeight[x] = std::max(CurrentCeilingEnd, upper);
@@ -662,7 +653,7 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 		}
 		else
 		{
-			DrawTexture(seg.sidedef->middletexture, midtop, midbot, yCeiling, yFloor, roomHeight, 1);
+			DrawTexture(seg.sidedef->middletexture, midtop, midbot, (flags & kUpperTextureUnpeg) ? yFloor : yCeiling);
 			mark(x, 0, renderHeight, z);
 		}
 		if (solid) floorClipHeight[x] = -1;	// Nothing gets drawn behind this, so the column's full.

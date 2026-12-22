@@ -4,7 +4,6 @@ It's in a very rough state, and includes SDL2 directly. It may make your eyes bl
 
 TODO:
 Wishlist:
-- View bob?
 - SFX / Music
 - A nice interface for selecting weapons and drawing firing animations?
 - Lighting effects more like the original

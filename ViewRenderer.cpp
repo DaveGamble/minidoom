@@ -480,7 +480,7 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, float ux1, flo
 			dv /= (b - a);
 			float v = -a * dv;
 			if (stage == 0 && !(flags & kUpperTextureUnpeg)) v = -b * dv;// top
-			if (stage == 1 && (flags & kLowerTextureUnpeg))	 v = -yFloor * dv; // middle
+			if (stage == 1 && (flags & kLowerTextureUnpeg)) v = -yFloor * dv; // middle
 			if (stage == 2 && (flags & kLowerTextureUnpeg)) v = -yCeiling * dv; // bottom
 			v += tdY;
 			for (int y = from; y < to; y++) { screenBuffer[rowlen * y + x] = lut[texture->pixel(u, v + y * dv) & 255]; }
@@ -542,7 +542,7 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, float ux1, flo
 				const Texture *tex = seg.sidedef->middletexture[texframe % seg.sidedef->middletexture.size()];
 				float dv = z * invRenderWidth * 2;
 				float v = -std::max(yUpper, yCeiling) * dv;
-				if (flags & kLowerTextureUnpeg)	 v = tex->height -std::min(yLower, yFloor) * dv;
+				if (flags & kLowerTextureUnpeg) v = tex->height -std::min(yLower, yFloor) * dv;
 				int col, yoffset, texu = ((int)u) % tex->width; if (texu < 0) texu += tex->width;
 				const Patch *p;
 				if ((p = tex->getPatchForColumn(texu, col, yoffset)))

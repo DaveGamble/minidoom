@@ -127,10 +127,7 @@ ViewRenderer::ViewRenderer(int renderXSize, int renderYSize, const char *wadname
 				t.imgs.push_back(wad.getPatch(buffer));
 			}
 		}
-		Viewpoint v = {(float)t.x, (float)t.y};
-		int subsector = (int)(nodes.size() - 1);
-		while (!(subsector & kSubsectorIdentifier)) subsector = isPointOnLeftSide(v, subsector) ? nodes[subsector].lChild : nodes[subsector].rChild;
-		segs[subsectors[subsector & (~kSubsectorIdentifier)].firstSeg].rSector->things.push_back(&t);
+		sectorAt({(float)t.x, (float)t.y})->things.push_back(&t);
 	}
 	
 	const Thing* t = getThing(1);
@@ -575,9 +572,14 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, float ux1, flo
 
 void ViewRenderer::updatePlayerSubSectorHeight()
 {
+	view.z = 41 + sectorAt(view)->floorHeight;
+}
+
+Sector *ViewRenderer::sectorAt(const Viewpoint &v) const
+{
 	int subsector = (int)(nodes.size() - 1);
-	while (!(subsector & kSubsectorIdentifier)) subsector = isPointOnLeftSide(view, subsector) ? nodes[subsector].lChild : nodes[subsector].rChild;
-	view.z = 41 + segs[subsectors[subsector & (~kSubsectorIdentifier)].firstSeg].rSector->floorHeight;
+	while (!(subsector & kSubsectorIdentifier)) subsector = isPointOnLeftSide(v, subsector) ? nodes[subsector].lChild : nodes[subsector].rChild;
+	return segs[subsectors[subsector & (~kSubsectorIdentifier)].firstSeg].rSector;
 }
 
 

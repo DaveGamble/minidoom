@@ -100,6 +100,7 @@ protected:
 	void updatePlayerSubSectorHeight();
 	
 	void findIntersectingNodes(int n, int x1, int y1, int x2, int y2, std::vector<const Linedef*>& out, int size) const;
+	Sector *sectorAt(const Viewpoint &v) const;
 	bool isPointOnLeftSide(const Viewpoint &v, int node) const;
 	
 	void renderBSPNodes(int iNodeID);

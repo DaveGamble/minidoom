@@ -524,17 +524,17 @@ void ViewRenderer::addWallInFOV(const Seg &seg)
 	if (toV1x * toV2y >= toV1y * toV2x) return; // If sin(angle) between the two (computed as dot product of V1 and normal to V2) is +ve, wall is out of view. (It's behind us)
 
 	const float ca = view.cosa, sa = view.sina;
-	const float tov1z = toV1x * ca + toV1y * sa, tov2z = toV2x * ca + toV2y * sa;
-	const float tov1x = toV1x * sa - toV1y * ca, tov2x = toV2x * sa - toV2y * ca;	// Rotate vectors to be in front of us.
+	const float z1 = toV1x * ca + toV1y * sa, z2 = toV2x * ca + toV2y * sa;
+	const float ux1 = toV1x * sa - toV1y * ca, ux2 = toV2x * sa - toV2y * ca;	// Rotate vectors to be in front of us.
 	// z = how far in front of us it is. -ve values are behind. +ve values are in front.
 	// x = position left to right. left = -1, right = 1.
 
-	if (tov1z < tov1x && tov2z < -tov2x) return;	// V1 is right of FOV and V2 is left of FOV
-	if (tov1z < -tov1x && tov2z < -tov2x) return;	// Both points are to the left.
-	if (tov1z < tov1x && tov1z > -tov1x) return;	// V1 is within 45 degrees of the X axis (it's on your right hand side, out of the FOV). Both points are to the right.
+	if (z1 < ux1 && z2 < -ux2) return;	// V1 is right of FOV and V2 is left of FOV
+	if (z1 < -ux1 && z2 < -ux2) return;	// Both points are to the left.
+	if (z1 < ux1 && z1 > -ux1) return;	// V1 is within 45 degrees of the X axis (it's on your right hand side, out of the FOV). Both points are to the right.
 
-	const int x1 = (tov1z < -tov1x) ? 0 : distancePlayerToScreen + round(tov1x * halfRenderWidth / tov1z);
-	const int x2 = (tov2z < tov2x) ? renderWidth : distancePlayerToScreen + round(tov2x * halfRenderWidth / tov2z);
+	const int x1 = (z1 < -ux1) ? 0 : distancePlayerToScreen + round(ux1 * halfRenderWidth / z1);
+	const int x2 = std::min((z2 < ux2) ? renderWidth : distancePlayerToScreen + round(ux2 * halfRenderWidth / z2), renderWidth - 1.f);
 
 	if (x1 == x2) return; // Skip same pixel wall
 	bool solid =  (!seg.lSector || seg.lSector->ceilingHeight <= seg.rSector->floorHeight || seg.lSector->floorHeight >= seg.rSector->ceilingHeight); // Handle walls and closed door
@@ -543,7 +543,7 @@ void ViewRenderer::addWallInFOV(const Seg &seg)
 		&& seg.rSector->floorHeight == seg.lSector->floorHeight
 		&& seg.lSector->floortexture == seg.rSector->floortexture && seg.lSector->lightlevel == seg.rSector->lightlevel) return;
 	
-	storeWallRange(seg, x1, std::min(x2, renderWidth - 1), solid, tov1x, tov2x, tov1z, tov2z);
+	storeWallRange(seg, x1, x2, solid, ux1, ux2, z1, z2);
 }
 
 void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, float ux1, float ux2, float z1, float z2)

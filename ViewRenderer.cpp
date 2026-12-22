@@ -2,10 +2,16 @@
 #include <cassert>
 #include <algorithm>
 #include <ctype.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #define _USE_MATH_DEFINES
 #include <math.h>
 #ifdef WIN32
 #define strncasecmp(a,b,c) _strnicmp(a,b,c)
+#else
+#include <strings.h>
 #endif
 
 const float light_depth = 0.025, sector_light_scale = -0.125, light_offset = 15;

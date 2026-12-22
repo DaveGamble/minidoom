@@ -127,7 +127,7 @@ ViewRenderer::ViewRenderer(int renderXSize, int renderYSize, const char *wadname
 				t.imgs.push_back(wad.getPatch(buffer));
 			}
 		}
-		Viewpoint v = {t.x, t.y};
+		Viewpoint v = {(float)t.x, (float)t.y};
 		int subsector = (int)(nodes.size() - 1);
 		while (!(subsector & kSubsectorIdentifier)) subsector = isPointOnLeftSide(v, subsector) ? nodes[subsector].lChild : nodes[subsector].rChild;
 		segs[subsectors[subsector & (~kSubsectorIdentifier)].firstSeg].rSector->things.push_back(&t);
@@ -201,8 +201,8 @@ void ViewRenderer::findIntersectingNodes(int n, int x1, int y1, int x2, int y2, 
 		int sides = 0;
 		for (int i = 0; i < 4; i++)
 		{
-			sides += isPointOnLeftSide({(int16_t)(x1 + (i & 1 ? 1 : -1) * size), (int16_t)(y1 + (i & 2 ? 1 : -1) * size)}, n);
-			sides += isPointOnLeftSide({(int16_t)(x2 + (i & 1 ? 1 : -1) * size), (int16_t)(y2 + (i & 2 ? 1 : -1) * size)}, n);
+			sides += isPointOnLeftSide({(float)(x1 + (i & 1 ? 1 : -1) * size), (float)(y1 + (i & 2 ? 1 : -1) * size)}, n);
+			sides += isPointOnLeftSide({(float)(x2 + (i & 1 ? 1 : -1) * size), (float)(y2 + (i & 2 ? 1 : -1) * size)}, n);
 		}
 		if (sides != 0) findIntersectingNodes(nodes[n].lChild, x1, y1, x2, y2, out, size);
 		if (sides != 8) findIntersectingNodes(nodes[n].rChild, x1, y1, x2, y2, out, size);
@@ -344,7 +344,7 @@ void ViewRenderer::addThing(const Thing &thing, const Seg &seg)
 {
 	const Patch *patch = thing.imgs[texframe % thing.imgs.size()];
 	if (!patch) return;
-	const int toV1x = thing.x - view.x, toV1y = thing.y - view.y;	// Vectors from origin to segment ends.
+	const float toV1x = thing.x - view.x, toV1y = thing.y - view.y;	// Vectors from origin to segment ends.
 	const float ca = view.cosa, sa = view.sina, tz = toV1x * ca + toV1y * sa, tx = toV1x * sa - toV1y * ca;	// Rotate vectors to be in front of us.
 
 	if (tz <= 0) return;
@@ -377,7 +377,7 @@ void ViewRenderer::addWallInFOV(const Seg &seg)
 		for (int i = 0; i < seg.rSector->things.size(); i++) addThing(*seg.rSector->things[i], seg);
 	}
 	
-	const int toV1x = seg.start.x - view.x, toV1y = seg.start.y - view.y, toV2x = seg.end.x - view.x, toV2y = seg.end.y - view.y;	// Vectors from origin to segment ends.
+	const float toV1x = seg.start.x - view.x, toV1y = seg.start.y - view.y, toV2x = seg.end.x - view.x, toV2y = seg.end.y - view.y;	// Vectors from origin to segment ends.
 	if (toV1x * toV2y >= toV1y * toV2x) return;	// If sin(angle) between the two (computed as dot product of V1 and normal to V2) is +ve, wall is out of view. (It's behind us)
 
 	const float ca = view.cosa, sa = view.sina;

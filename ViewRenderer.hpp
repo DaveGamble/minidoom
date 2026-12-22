@@ -43,7 +43,7 @@ struct Sector { int16_t floorHeight, ceilingHeight; std::vector<const Flat *> fl
 struct Sidedef { int16_t dx, dy; std::vector<const Texture *> uppertexture, middletexture, lowertexture; Sector *sector; };
 struct Linedef { Vertex start, end; uint16_t flags, type, tag; std::vector<Sector *> targets; Sidedef *rSidedef, *lSidedef; };
 struct Seg { Vertex start, end; float slopeAngle; const Linedef *linedef; Sidedef *sidedef; uint16_t direction; float offset, len; Sector *rSector, *lSector; }; // Direction: 0 same as linedef, 1 opposite of linedef. Offset: distance along linedef to start of seg.
-struct Viewpoint { int16_t x, y, z; float angle, cosa, sina, pitch; };
+struct Viewpoint { float x, y, angle, cosa, sina, pitch; int16_t z; };
 
 class WADLoader
 {
@@ -60,7 +60,7 @@ public:
 	std::vector<const Flat *> getFlat(const char *name) const;
 protected:
 	enum { kNumTextureCycles = 13, kNumFlatCycles = 9 };
-	uint8_t *data;
+	uint8_t *data {};
 	size_t numLumps;
 	struct Directory { uint32_t lumpOffset, lumpSize; char lumpName[8]; };
 	const Directory* dirs;

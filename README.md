@@ -17,3 +17,7 @@ Build is for Xcode on Apple Silicon macs (but if you replaced the precompiled SD
 
 Requires a WAD file next to the binary or crashy times. See DIYDoom.cpp
 
+## Credits
+
+- [DIYDoom](https://github.com/amroibrahim/DIYDoom) by Amro Ibrahim, which this is a fork of.
+- The Unofficial Doom Specs v1.666 (1994) by Matt Fell, which the tables of line types, things and animated textures are based on. Thank you, Matt!

@@ -17,6 +17,20 @@
 const float light_depth = 0.025, sector_light_scale = -0.125, light_offset = 15;
 const float player_height = 56;
 
+// What each line type does. The names are the ones linedefs.txt uses.
+enum { mDoor, rDoor, Ceil, Crush, Lift, Floor, Stair, MvFlr, Light, Exit, Telpt, Spec };	// Class. Up to Crush they move the ceiling, then up to MvFlr the floor.
+enum { quiet, silent, door, blaze, lift, mover, crush, clunk, tport };	// Sound.
+enum { still = 0, slow = 1, med = 2, fast = 4, turbo = 8 };	// Speed, in units per Doom tic. (35 a second)
+enum { same, TX, TXP, NXP };	// Change of floor texture and sector type.
+enum { Here, OwnF, LIF, LEF, HEF, nhEF, LIC, LEC, HEC,	// Destination: Lowest/Highest/next-higher, Including/Excluding itself, Floor/Ceiling...
+	SLT, Donut, Steps, Stop, Next, Secret, Tport, Value, LE, HE, Blink, Scroll };	// ...and the ones we don't do yet. SLT is the shortest lower texture.
+enum { BlueKey = 1, RedKey = 2, YellowKey = 4, Crushes = 8, FastHurt = 16, SlowHurt = 32, Repeats = 64, MonstersOnly = 128 };	// Flags.
+struct LineInfo { int type, cls; const char *act; int sound, speed, rest, change, dest, offset, flags; };
+static const LineInfo lineinfos[] = {
+#include "lineinfo.inc"
+};
+static const LineInfo *getLineInfo(int type) { for (const LineInfo &i : lineinfos) if (i.type == type) return &i; return nullptr; }
+
 ViewRenderer::ViewRenderer(int renderXSize, int renderYSize, const char *wadname, const char *mapName)
 : renderWidth(renderXSize)
 , invRenderWidth(1.f / renderXSize)
@@ -102,8 +116,8 @@ bool ViewRenderer::loadMap(const char *mapName)
 	for (int i = 0; i < linedefs.size(); i++) { addLinedef(linedefs[i], linedefs[i].rSidedef); addLinedef(linedefs[i], linedefs[i].lSidedef); }
 	for (Linedef &l : linedefs)
 	{
-		const bool door = l.type == 1 || (l.type >= 26 && l.type <= 28) || (l.type >= 31 && l.type <= 34);	// Doors you open by hand: the target is just the sector behind the line.
-		if (door) { if (l.lSidedef) l.targets.push_back(l.lSidedef->sector); }
+		const LineInfo *info = getLineInfo(l.type);
+		if (info && info->cls == mDoor) { if (l.lSidedef) l.targets.push_back(l.lSidedef->sector); }	// Doors you open by hand: the target is just the sector behind the line.
 		else if (l.type && l.tag) for (Sector &s : sectors) if (s.tag == l.tag) l.targets.push_back(&s);
 	}
 	for (Sector &s : sectors)
@@ -284,34 +298,47 @@ void ViewRenderer::use()
 
 void ViewRenderer::trigger(const Linedef *l, bool used)
 {
-	const bool walkover = l->type == 2 || l->type == 36 || l->type == 88 || l->type == 90;
-	if (used == walkover) return;	// Walked over a switch, or poked at a walkover.
+	const LineInfo *info = getLineInfo(l->type);
+	if (!info || !strchr(info->act, used ? 'S' : 'W')) return;	// Walked over a switch, or poked at a walkover.
+	if (info->dest > HEC || info->flags & (Crushes | Repeats)) return;	// Not one we do yet.
+	const bool ceiling = info->cls <= Crush;
 
+	bool started = false;
 	for (Sector *s : l->targets)
 	{
-		// What's next door?
-		int lowFloor = s->floorHeight, highFloor = -500, lowCeiling = INT16_MAX;
+		Motion &m = ceiling ? s->ceiling : s->floor;
+		if (m.speed)	// Already on the move, so leave it be...
+		{
+			if (info->cls != mDoor || info->rest < 0) continue;
+			if (m.to != m.back) { m.to = m.back; continue; }	// ...unless it's a door you open by hand. If it's open or opening, shut it. If it's shutting, carry on and open it.
+		}
+
+		int go[9]; const int here = ceiling ? s->ceilingHeight : s->floorHeight;	// All the places it might go.
+		go[Here] = here;
+		go[OwnF] = go[LIF] = s->floorHeight;
+		go[LIC] = s->ceilingHeight;
+		go[LEF] = go[nhEF] = go[LEC] = INT16_MAX;
+		go[HEF] = go[HEC] = -500;
 		for (const Linedef *edge : s->linedefs) for (const Sidedef *side : {edge->lSidedef, edge->rSidedef})
 		{
 			if (!side || side->sector == s) continue;
-			lowFloor = std::min(lowFloor, (int)side->sector->floorHeight);
-			highFloor = std::max(highFloor, (int)side->sector->floorHeight);
-			lowCeiling = std::min(lowCeiling, (int)side->sector->ceilingHeight);
+			const int f = side->sector->floorHeight, c = side->sector->ceilingHeight;
+			go[LIF] = std::min(go[LIF], f);
+			go[LEF] = std::min(go[LEF], f);
+			go[HEF] = std::max(go[HEF], f);
+			if (f > s->floorHeight) go[nhEF] = std::min(go[nhEF], f);
+			go[LIC] = std::min(go[LIC], c);
+			go[LEC] = std::min(go[LEC], c);
+			go[HEC] = std::max(go[HEC], c);
 		}
+		if (go[info->dest] == INT16_MAX || go[info->dest] == -500) continue;	// Nowhere to go.
 
-		auto start = [](Motion &m, Motion next) { if (!m.speed) m = next; };	// If it's already on the move, leave it be.
-		switch (l->type)
-		{
-			case 62: case 88: start(s->floor, {lowFloor, s->floorHeight, 2, 180}); break;	// Lift: down, wait, back up.
-			case 36: start(s->floor, {highFloor + 8, highFloor + 8, 2, 0}); break;	// Floor drops and stays.
-			case 1: case 26: case 27: case 28:	// Door by hand. If it's open or opening, shut it.
-				if (s->ceiling.speed && s->ceiling.to != s->ceiling.back) s->ceiling.to = s->ceiling.back;
-				else s->ceiling = {lowCeiling - 4, s->floorHeight, 1, 257};
-				break;
-			case 2: case 31: case 32: case 33: case 34: case 103: start(s->ceiling, {lowCeiling - 4, lowCeiling - 4, 1, 0}); break;	// Door opens and stays.
-			case 63: case 90: start(s->ceiling, {lowCeiling - 4, s->floorHeight, 1, 257}); break;	// Door opens, waits, closes.
-		}
+		const int to = go[info->dest] + info->offset;
+		const int back = info->rest < 0 ? to : !ceiling ? here : info->dest == OwnF ? go[LEC] - 4 : s->floorHeight;	// Lifts go back where they were. Doors do the opposite of what they just did.
+		m = {to, back, std::max(1, (info->speed * 35 + 30) / 60), info->rest * 60};	// Doom's speeds, at 60fps.
+		started = true;
 	}
+	if (started && strchr(info->act, '1')) linedefs[l - linedefs.data()].type = 0;	// That's its one go used up.
 }
 
 void ViewRenderer::updateSector(Sector &s)

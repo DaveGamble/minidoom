@@ -534,7 +534,7 @@ void ViewRenderer::drawSeg(const Seg &seg)
 	if (z1 < ux1 && z1 > -ux1) return;	// V1 is within 45 degrees of the X axis (it's on your right hand side, out of the FOV). Both points are to the right.
 
 	const int x1 = (z1 < -ux1) ? 0 : distancePlayerToScreen + round(ux1 * halfRenderWidth / z1);
-	const int x2 = std::min((z2 < ux2) ? renderWidth : distancePlayerToScreen + round(ux2 * halfRenderWidth / z2), renderWidth - 1.f);
+	const int x2 = (z2 < ux2) ? renderWidth : distancePlayerToScreen + round(ux2 * halfRenderWidth / z2);
 
 	if (x1 == x2) return; // Skip same pixel wall
 	bool solid =  (!l || l->ceilingHeight <= r->floorHeight || l->floorHeight >= r->ceilingHeight); // Handle walls and closed door
@@ -551,7 +551,7 @@ void ViewRenderer::drawSeg(const Seg &seg)
 	const float horizon = halfRenderHeight + view.pitch * halfRenderHeight;
 	auto lit = [&](float z) { return lights[clamp((int)(light_offset + r->lightlevel * sector_light_scale + z * light_depth), 0, 31)]; };
 	
-	for (int x = x1; x <= x2; x++)
+	for (int x = x1; x <= std::min(x2, renderWidth - 1); x++)
 	{
 		int &top = ceilingClipHeight[x], &bottom = floorClipHeight[x];	// The rows that are still empty.
 		if (top >= bottom) continue;

@@ -552,7 +552,7 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 	const float tdX = seg.sidedef->dx + seg.offset, tdY = seg.sidedef->dy;
 	const float sinv = view.sina, cosv = view.cosa;
 	const float seglen = seg.len;
-	const float distanceToNormal = (z1 * ux2 - ux1 * z2);
+	const float distanceToNormal = (z1 * ux2 - ux1 * z2), iDistanceToNormal = 1.f / distanceToNormal;
 	const float zscalar = -distancePlayerToScreen * distanceToNormal;
 	const float uA = distancePlayerToScreen * (ux1 + z1) * seglen, uB = -z1 * seglen, uC = -distancePlayerToScreen * (ux2 - ux1 + z2 - z1), uD = z2 - z1;
 	const float vG = distancePlayerToScreen * (view.z - seg.rSector->floorHeight), vH = distancePlayerToScreen * (seg.rSector->ceilingHeight - view.z);
@@ -566,7 +566,7 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 
 		const float iz = 1.f / (uC + x * uD);
 		const float z = zscalar * iz;
-		const float scale = distancePlayerToScreen / z, skyAng = x * invRenderWidth - 2 * view.angle * M_1_PI, dv = -distanceToNormal * iz;
+		const float scale = (uC + x * uD) * -iDistanceToNormal, skyAng = x * invRenderWidth - 2 * view.angle * M_1_PI, dv = -distanceToNormal * iz;
 		auto yOf = [&](int height) { return horizon + (view.z - height) * scale; };
 		const float yCeiling = yOf(seg.rSector->ceilingHeight), yFloor = yOf(seg.rSector->floorHeight), yUpper = seg.lSector ? yOf(seg.lSector->ceilingHeight) : 0, yLower = seg.lSector ? yOf(seg.lSector->floorHeight) : 0;
 
@@ -632,7 +632,6 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 			{
 				int top = std::max(std::max(upper, ceilbot), 0), bot = std::min(std::min(lower, floortop), renderHeight);
 				const Texture *tex = seg.sidedef->middletexture[texframe % seg.sidedef->middletexture.size()];
-				float dv = z * invRenderWidth * 2;
 				float v = -std::max(yUpper, yCeiling) * dv;
 				if (flags & kLowerTextureUnpeg) v = tex->height -std::min(yLower, yFloor) * dv;
 				int col, yoffset, texu = ((int)u) % tex->width; if (texu < 0) texu += tex->width;

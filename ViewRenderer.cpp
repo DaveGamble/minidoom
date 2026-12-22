@@ -543,11 +543,6 @@ void ViewRenderer::addWallInFOV(const Seg &seg)
 		&& seg.rSector->floorHeight == seg.lSector->floorHeight
 		&& seg.lSector->floortexture == seg.rSector->floortexture && seg.lSector->lightlevel == seg.rSector->lightlevel) return;
 	
-	storeWallRange(seg, x1, x2, solid, ux1, ux2, z1, z2);
-}
-
-void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, float ux1, float ux2, float z1, float z2)
-{
 	const int16_t flags = seg.linedef->flags;
 	const float tdX = seg.sidedef->dx + seg.offset, tdY = seg.sidedef->dy;
 	const float sinv = view.sina, cosv = view.cosa;

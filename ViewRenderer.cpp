@@ -1,3 +1,4 @@
+// The tables of line types, things and animated textures are based on The Unofficial Doom Specs v1.666 (1994) by Matt Fell. (UDS in the comments below)
 #include "ViewRenderer.hpp"
 #include <cassert>
 #include <algorithm>
@@ -17,13 +18,13 @@
 const float light_depth = 0.025, sector_light_scale = -0.125, light_offset = 15;
 const float player_height = 56;
 
-// What each line type does. The names are the ones linedefs.txt uses.
+// What each line type does. See lineinfo.inc.
 enum { mDoor, rDoor, Ceil, Crush, Lift, Floor, Stair, MvFlr, Light, Exit, Telpt, Spec };	// Class. Up to Crush they move the ceiling, then up to MvFlr the floor.
 enum { quiet, silent, door, blaze, lift, mover, crush, clunk, tport };	// Sound.
 enum { still = 0, slow = 1, med = 2, fast = 4, turbo = 8 };	// Speed, in units per tic. (35 a second)
 enum { same, TX, TXP, NXP };	// Change of floor texture and sector type.
 enum { Here, OwnF, LIF, LEF, HEF, nhEF, LIC, LEC, HEC,	// Destination: Lowest/Highest/next-higher, Including/Excluding itself, Floor/Ceiling...
-	SLT, Donut, Steps, Stop, Next, Secret, Tport, Value, LE, HE, Blink, Scroll };	// ...and the ones we don't do yet. SLT is the shortest lower texture.
+	SLT, Donut, Steps, Stop, Next, Secret, Tport, Value, LE, HE, Blink, Scroll };	// ...and the ones we don't do yet. SLT is up by the height of the smallest lower texture.
 enum { BlueKey = 1, RedKey = 2, YellowKey = 4, Crushes = 8, FastHurt = 16, SlowHurt = 32, Repeats = 64, MonstersOnly = 128 };	// Flags.
 struct LineInfo { int type, cls; const char *act; int sound, speed, rest, change, dest, offset, flags; };
 static const LineInfo lineinfos[] = {
@@ -314,7 +315,7 @@ void ViewRenderer::trigger(const Linedef *l, bool used)
 	if (info->cls == Exit) { exitMap(info->dest == Secret); return; }
 	if (info->dest > Steps || info->dest == SLT || (info->dest != Steps && info->flags & (Crushes | Repeats))) return;	// Not one we do yet.
 	const bool ceiling = info->cls <= Crush;
-	const float speed = info->speed * 35 / 60.f;	// speeds, at 60fps.
+	const float speed = info->speed * 35 / 60.f;	// Original speeds, at 60fps.
 
 	bool started = false;
 	for (Sector *s : l->targets)
@@ -323,7 +324,7 @@ void ViewRenderer::trigger(const Linedef *l, bool used)
 		if (m.speed)	// Already on the move, so leave it be...
 		{
 			if (info->cls != mDoor || info->rest < 0) continue;
-			if (m.to != m.back) { m.to = m.back; continue; }	// ...unless it's a door you open by hand. If it's open or opening, shut it. If it's shutting, carry on and open it.
+			if (m.to != m.back) { m.to = m.back; continue; }	// ...unless it's a door you open by hand. Those change their mind: shut it, or if it was already shutting, carry on and open it.
 		}
 
 		if (info->dest == Steps)	// Each step is a bit higher than the last. The next one is across the first line that faces out of this one onto the same floor texture.
@@ -397,7 +398,7 @@ void ViewRenderer::exitMap(bool secret)
 		if (m == 8 && !secret) snprintf(name, 9, "E%dM1", e + 1);	// On to the next episode.
 		else snprintf(name, 9, "E%dM%d", e, secret ? 9 : (m == 9) ? secretExit[e - 1] + 1 : m + 1);
 	}
-	else	// 2: MAPxx. 15 has the exit to 31, 31 has the exit to 32, and both come back to 16.
+	else	// MAPxx. 15 has the exit to 31, 31 has the exit to 32, and both come back to 16.
 	{
 		const int m = atoi(map.c_str() + 3);
 		snprintf(name, 9, "MAP%02d", secret ? ((m == 31) ? 32 : 31) : (m >= 31) ? 16 : m + 1);
@@ -431,7 +432,7 @@ void ViewRenderer::render(uint8_t *pScreenBuffer, int iBufferPitch)
 	{
 		move(s, s.floorHeight, s.floor);
 		const bool onHead = s.ceiling.to < s.ceilingHeight && s.ceilingHeight - ceilf(s.ceiling.speed) < s.floorHeight + player_height && sectorAt(view) == &s;
-		if (!onHead) move(s, s.ceilingHeight, s.ceiling);	// Don't shut the door on player.
+		if (!onHead) move(s, s.ceilingHeight, s.ceiling);	// Don't shut the door on the player.
 
 		if (s.type == 2 || s.type == 4 || s.type == 12) s.lightlevel = ((frame % 60) < 30) ? s.maxlightlevel : s.minlightlevel;
 		if (s.type == 3 || s.type == 13) s.lightlevel = ((frame % 120) < 60) ? s.maxlightlevel : s.minlightlevel;

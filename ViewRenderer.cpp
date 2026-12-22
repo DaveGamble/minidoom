@@ -442,8 +442,9 @@ void ViewRenderer::render(uint8_t *pScreenBuffer, int iBufferPitch)
 	}
 	const float floor = sectorAt(view)->floorHeight;
 	if (feet > floor + 3) { fall -= tic * tic * 3; feet += fall; }	// In the air. Anything closer than 3 is just the floor moving.
-	if (feet <= floor + 3) { dip = std::min(dip + floor - feet, 24.f); feet = floor; dip *= 0.8f; view.z = feet + eye_height - dip; fall = 0; }	// On the ground.
-	view.z = feet + eye_height;
+	if (feet <= floor + 3) { dip = std::min(dip + floor - feet, 24.f); feet = floor; fall = 0; }	// On the ground. Feet get there at once, eyes catch up.
+	dip *= 0.8f;
+	view.z = feet + eye_height - dip;
 	texframe = frame / 20;
 	std::fill(ceilingClipHeight.begin(), ceilingClipHeight.end(), 0);
 	std::fill(floorClipHeight.begin(), floorClipHeight.end(), renderHeight);

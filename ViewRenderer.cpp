@@ -553,7 +553,6 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 	const float sinv = view.sina, cosv = view.cosa;
 	const float inorm = 1.f / (ux1 * z2 - z1 * ux2);
 	const float uA = distancePlayerToScreen * (ux1 + z1) * seg.len * inorm, uB = -z1 * seg.len * inorm, uC = distancePlayerToScreen * (ux1 - ux2 + z1 - z2) * inorm, uD = (z2 - z1) * inorm;
-	const float vG = distancePlayerToScreen * (view.z - seg.rSector->floorHeight), vH = distancePlayerToScreen * (seg.rSector->ceilingHeight - view.z);
 	const float vA = cosv - sinv, vB = 2 * sinv * invRenderWidth, vC = view.x - 1, vD = -cosv - sinv, vE = 2 * cosv * invRenderWidth, vF = -view.y;
 	const float horizon = halfRenderHeight + view.pitch * halfRenderHeight;
 	auto lit = [&](float z) { return lights[clamp((int)(light_offset + seg.rSector->lightlevel * sector_light_scale + z * light_depth), 0, 31)]; };
@@ -597,8 +596,8 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 		};
 				
 		// If we're above the ceiling or below the floor we can't see it, so it gets no rows.
-		int CurrentCeilingEnd = (vH < 0 && !seg.rSector->sky) ? top : std::max(yCeiling, (float)top);
-		int CurrentFloorStart = (vG < 0) ? bottom : std::min(yFloor, (float)bottom);
+		int CurrentCeilingEnd = (seg.rSector->ceilingHeight < view.z && !seg.rSector->sky) ? top : std::max(yCeiling, (float)top);
+		int CurrentFloorStart = (view.z < seg.rSector->floorHeight) ? bottom : std::min(yFloor, (float)bottom);
 		int ceilbot = std::min(CurrentCeilingEnd, CurrentFloorStart), floortop = std::max(CurrentFloorStart, top);
 		int midtop = std::max(ceilbot, top), midbot = floortop;
 		

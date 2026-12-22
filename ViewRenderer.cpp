@@ -20,7 +20,7 @@ const float player_height = 56;
 // What each line type does. The names are the ones linedefs.txt uses.
 enum { mDoor, rDoor, Ceil, Crush, Lift, Floor, Stair, MvFlr, Light, Exit, Telpt, Spec };	// Class. Up to Crush they move the ceiling, then up to MvFlr the floor.
 enum { quiet, silent, door, blaze, lift, mover, crush, clunk, tport };	// Sound.
-enum { still = 0, slow = 1, med = 2, fast = 4, turbo = 8 };	// Speed, in units per Doom tic. (35 a second)
+enum { still = 0, slow = 1, med = 2, fast = 4, turbo = 8 };	// Speed, in units per tic. (35 a second)
 enum { same, TX, TXP, NXP };	// Change of floor texture and sector type.
 enum { Here, OwnF, LIF, LEF, HEF, nhEF, LIC, LEC, HEC,	// Destination: Lowest/Highest/next-higher, Including/Excluding itself, Floor/Ceiling...
 	SLT, Donut, Steps, Stop, Next, Secret, Tport, Value, LE, HE, Blink, Scroll };	// ...and the ones we don't do yet. SLT is the shortest lower texture.
@@ -61,6 +61,7 @@ bool ViewRenderer::loadMap(const char *mapName)
 {
 	int li = wad.findLumpByName(mapName);
 	if (li == -1) return false;	// No such map, so stay on this one.
+	map = mapName;
 	things.clear(); sectors.clear(); sidedefs.clear(); linedefs.clear(); segs.clear(); subsectors.clear(); nodes.clear();
 
 	std::vector<uint8_t> data; const uint8_t *ptr; size_t size;
@@ -310,8 +311,10 @@ void ViewRenderer::trigger(const Linedef *l, bool used)
 {
 	const LineInfo *info = getLineInfo(l->type);
 	if (!info || !strchr(info->act, used ? 'S' : 'W')) return;	// Walked over a switch, or poked at a walkover.
-	if (info->dest > HEC || info->flags & (Crushes | Repeats)) return;	// Not one we do yet.
+	if (info->cls == Exit) { exitMap(info->dest == Secret); return; }
+	if (info->dest > Steps || info->dest == SLT || (info->dest != Steps && info->flags & (Crushes | Repeats))) return;	// Not one we do yet.
 	const bool ceiling = info->cls <= Crush;
+	const float speed = info->speed * 35 / 60.f;	// speeds, at 60fps.
 
 	bool started = false;
 	for (Sector *s : l->targets)
@@ -321,6 +324,38 @@ void ViewRenderer::trigger(const Linedef *l, bool used)
 		{
 			if (info->cls != mDoor || info->rest < 0) continue;
 			if (m.to != m.back) { m.to = m.back; continue; }	// ...unless it's a door you open by hand. If it's open or opening, shut it. If it's shutting, carry on and open it.
+		}
+
+		if (info->dest == Steps)	// Each step is a bit higher than the last. The next one is across the first line that faces out of this one onto the same floor texture.
+		{
+			int height = s->floorHeight;
+			for (Sector *step = s, *next; step; step = next)
+			{
+				height += info->offset;
+				step->floor = {height, height, 0, info->offset == 8 ? speed / 4 : speed};
+				next = nullptr;
+				for (const Linedef *edge : step->linedefs)
+				{
+					if (!edge->lSidedef || edge->rSidedef->sector != step) continue;
+					Sector *other = edge->lSidedef->sector;
+					if (other->floortexture == s->floortexture && !other->floor.speed) { next = other; break; }	// If it's moving it's already a step.
+				}
+			}
+			started = true;
+			continue;
+		}
+
+		if (info->dest == Donut)	// s is the hole. The ring around it rises to meet whatever's outside, and the hole sinks to match.
+		{
+			auto across = [](const Linedef *edge, const Sector *from) { return !edge->lSidedef ? nullptr : edge->lSidedef->sector == from ? edge->rSidedef->sector : edge->lSidedef->sector; };
+			Sector *ring = across(s->linedefs[0], s), *outside = nullptr;
+			if (!ring || ring->floor.speed) continue;
+			for (const Linedef *edge : ring->linedefs) if ((outside = across(edge, ring)) && outside != s && outside != ring) break; else outside = nullptr;
+			if (!outside) continue;
+			s->floor = {outside->floorHeight, outside->floorHeight, 0, speed / 2};
+			ring->floor = {outside->floorHeight, outside->floorHeight, 0, speed / 2, 0, outside};
+			started = true;
+			continue;
 		}
 
 		int go[9]; const int here = ceiling ? s->ceilingHeight : s->floorHeight;	// All the places it might go.
@@ -345,28 +380,58 @@ void ViewRenderer::trigger(const Linedef *l, bool used)
 
 		const int to = go[info->dest] + info->offset;
 		const int back = info->rest < 0 ? to : !ceiling ? here : info->dest == OwnF ? go[LEC] - 4 : s->floorHeight;	// Lifts go back where they were. Doors do the opposite of what they just did.
-		m = {to, back, std::max(1, (info->speed * 35 + 30) / 60), info->rest * 60};	// Doom's speeds, at 60fps.
+		m = {to, back, info->rest * 60, speed};
 		started = true;
 	}
 	if (started && strchr(info->act, '1')) linedefs[l - linedefs.data()].type = 0;	// That's its one go used up.
 }
 
+// Only makes a note of where to go. render does the loading, because whoever called us is still using this map.
+void ViewRenderer::exitMap(bool secret)
+{
+	char name[9];
+	if (map[0] == 'E')	// ExMy. The secret level is always M9, and comes back to the map after the one you left.
+	{
+		static const int secretExit[] = {3, 5, 6, 2};	// Which map has the secret exit, for each episode.
+		const int e = map[1] - '0', m = map[3] - '0';
+		if (m == 8 && !secret) snprintf(name, 9, "E%dM1", e + 1);	// On to the next episode.
+		else snprintf(name, 9, "E%dM%d", e, secret ? 9 : (m == 9) ? secretExit[e - 1] + 1 : m + 1);
+	}
+	else	// 2: MAPxx. 15 has the exit to 31, 31 has the exit to 32, and both come back to 16.
+	{
+		const int m = atoi(map.c_str() + 3);
+		snprintf(name, 9, "MAP%02d", secret ? ((m == 31) ? 32 : 31) : (m >= 31) ? 16 : m + 1);
+	}
+	nextMap = name;
+}
+
 void ViewRenderer::render(uint8_t *pScreenBuffer, int iBufferPitch)
 {
+	if (nextMap.size()) { loadMap(nextMap.c_str()); nextMap.clear(); }
+
 	frame++;
-	auto move = [](int16_t &height, Motion &m) {
+	auto move = [](Sector &s, int16_t &height, Motion &m) {
 		if (!m.speed) return;
-		if (height < m.to) height = std::min(height + m.speed, m.to);
-		else if (height > m.to) height = std::max(height - m.speed, m.to);
-		else if (m.to == m.back) m.speed = 0;	// Arrived for good.
+		if (height != m.to)
+		{
+			m.part += m.speed;
+			const int units = m.part;	// Heights are whole numbers, so save up until there's a whole one to move.
+			m.part -= units;
+			height = (height < m.to) ? std::min(height + units, m.to) : std::max(height - units, m.to);
+		}
+		else if (m.to == m.back)	// Arrived for good.
+		{
+			m.speed = 0;
+			if (m.becomes) { s.floortexture = m.becomes->floortexture; s.type = m.becomes->type; }
+		}
 		else if (m.wait) m.wait--;
 		else m.to = m.back;	// Head home.
 	};
 	for (Sector &s : sectors)
 	{
-		move(s.floorHeight, s.floor);
-		const bool onHead = s.ceiling.to < s.ceilingHeight && s.ceilingHeight - s.ceiling.speed < s.floorHeight + player_height && sectorAt(view) == &s;
-		if (!onHead) move(s.ceilingHeight, s.ceiling);	// Don't shut the door on Doomguy.
+		move(s, s.floorHeight, s.floor);
+		const bool onHead = s.ceiling.to < s.ceilingHeight && s.ceilingHeight - ceilf(s.ceiling.speed) < s.floorHeight + player_height && sectorAt(view) == &s;
+		if (!onHead) move(s, s.ceilingHeight, s.ceiling);	// Don't shut the door on player.
 
 		if (s.type == 2 || s.type == 4 || s.type == 12) s.lightlevel = ((frame % 60) < 30) ? s.maxlightlevel : s.minlightlevel;
 		if (s.type == 3 || s.type == 13) s.lightlevel = ((frame % 120) < 60) ? s.maxlightlevel : s.minlightlevel;

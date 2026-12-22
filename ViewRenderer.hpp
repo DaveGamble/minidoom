@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <list>
+#include <string>
 #include <vector>
 
 struct Patch
@@ -37,7 +38,7 @@ struct Flat
 	uint8_t pixel(int u, int v) const { return data[(64 * v + (u & 63)) & 4095]; }
 	const char *name; const uint8_t *data;
 };
-struct Motion { int to, back, speed, wait; };
+struct Motion { int to, back, wait; float speed, part; const struct Sector *becomes; };
 struct Thing { int16_t x, y; uint16_t angle, type, flags; std::vector<const Patch *> imgs; int attr; };
 struct Vertex { int16_t x, y; };
 struct Sector { int16_t floorHeight, ceilingHeight; std::vector<const Flat *> floortexture, ceilingtexture; uint16_t lightlevel, maxlightlevel, minlightlevel, type, tag; const Texture *sky; std::vector<struct Linedef*> linedefs; std::vector<Thing *> things; bool thingsThisFrame; Motion floor, ceiling; };
@@ -104,6 +105,7 @@ protected:
 	
 	void findLinesInBox(int n, float x1, float y1, float x2, float y2, std::vector<const Linedef*>& out) const;
 	void trigger(const Linedef *l, bool used);
+	void exitMap(bool secret);
 	Sector *sectorAt(const Viewpoint &v) const;
 	bool isPointOnLeftSide(const Viewpoint &v, int node) const;
 	
@@ -116,6 +118,7 @@ protected:
 	template<typename F> static F clamp(const F &val, const F &min, const F &max) { return (val < min) ? min : (val > max) ? max : val; }
 	bool didload;
 	// Map:
+	std::string map, nextMap;	// nextMap is empty unless we're about to leave.
 	std::vector<Thing> things;
 	std::vector<Sector> sectors;
 	std::vector<Sidedef> sidedefs;

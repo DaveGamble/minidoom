@@ -643,7 +643,7 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 
 			if (seg.lSector->sky) DrawSky(seg.lSector->sky, ceilbot, upper);
 			else if (seg.sidedef->uppertexture.size()) DrawTexture(seg.sidedef->uppertexture, ceilbot, upper, (flags & kUpperTextureUnpeg) ? yCeiling : yUpper);
-			if (seg.sidedef->lowertexture.size()) DrawTexture(seg.sidedef->lowertexture, lower, floortop, (flags & kUpperTextureUnpeg) ? yCeiling : yLower);
+			if (seg.sidedef->lowertexture.size()) DrawTexture(seg.sidedef->lowertexture, lower, floortop, (flags & kLowerTextureUnpeg) ? yCeiling : yLower);
 			mark(x, 0, std::max(yCeiling, yUpper), z);
 			mark(x, std::min(yFloor, yLower), renderHeight, z);
 			ceilingClipHeight[x] = std::max(CurrentCeilingEnd, upper);
@@ -651,7 +651,7 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 		}
 		else
 		{
-			DrawTexture(seg.sidedef->middletexture, midtop, midbot, (flags & kUpperTextureUnpeg) ? yFloor : yCeiling);
+			DrawTexture(seg.sidedef->middletexture, midtop, midbot, (flags & kLowerTextureUnpeg) ? yFloor : yCeiling);
 			mark(x, 0, renderHeight, z);
 		}
 		if (solid) floorClipHeight[x] = -1;	// Nothing gets drawn behind this, so the column's full.

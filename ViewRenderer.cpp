@@ -16,7 +16,7 @@
 #endif
 
 const float light_depth = 0.025, sector_light_scale = -0.125, light_offset = 15;
-const float player_height = 56;
+const float player_height = 56, eye_height = 41, tic = 35 / 60.f;	// tic: how much of an original tic goes by each frame.
 
 // What each line type does. See lineinfo.inc.
 enum { mDoor, rDoor, Ceil, Crush, Lift, Floor, Stair, MvFlr, Light, Exit, Telpt, Spec };	// Class. Up to Crush they move the ceiling, then up to MvFlr the floor.
@@ -177,7 +177,8 @@ bool ViewRenderer::loadMap(const char *mapName)
 		for (int i = 0; i < t->angle; i++) rotateBy(M_PI / 180);
 	}
 	view.z = 41;
-	view.pitch = 0;
+	view.pitch = fall = dip = 0;
+	feet = sectorAt(view)->floorHeight;
 	return true;
 }
 
@@ -219,7 +220,7 @@ void ViewRenderer::moveBy(float fwd, float side)
 	const int steps = ceilf(len / maxMove);
 	for (int s = 0; s < steps; s++)
 	{
-		const float floorHere = sectorAt(view)->floorHeight;
+		const float floorHere = std::max(feet, (float)sectorAt(view)->floorHeight);
 		float x = view.x + dx / steps, y = view.y + dy / steps;
 		for (int tries = 0; tries < 8; tries++)
 		{
@@ -430,7 +431,7 @@ void ViewRenderer::render(uint8_t *pScreenBuffer, int iBufferPitch)
 	for (Sector &s : sectors)
 	{
 		move(s, s.floorHeight, s.floor);
-		const bool onHead = s.ceiling.to < s.ceilingHeight && s.ceilingHeight - ceilf(s.ceiling.speed) < s.floorHeight + player_height && sectorAt(view) == &s;
+		const bool onHead = s.ceiling.to < s.ceilingHeight && s.ceilingHeight - ceilf(s.ceiling.speed) < feet + player_height && sectorAt(view) == &s;
 		if (!onHead) move(s, s.ceilingHeight, s.ceiling);	// Don't shut the door on the player.
 
 		if (s.type == 2 || s.type == 4 || s.type == 12) s.lightlevel = ((frame % 60) < 30) ? s.maxlightlevel : s.minlightlevel;
@@ -439,7 +440,10 @@ void ViewRenderer::render(uint8_t *pScreenBuffer, int iBufferPitch)
 
 		s.thingsThisFrame = false;
 	}
-	view.z = 41 + sectorAt(view)->floorHeight;
+	const float floor = sectorAt(view)->floorHeight;
+	if (feet > floor + 3) { fall -= tic * tic * 3; feet += fall; }	// In the air. Anything closer than 3 is just the floor moving.
+	if (feet <= floor + 3) { dip = std::min(dip + floor - feet, 24.f); feet = floor; dip *= 0.8f; view.z = feet + eye_height - dip; fall = 0; }	// On the ground.
+	view.z = feet + eye_height;
 	texframe = frame / 20;
 	std::fill(ceilingClipHeight.begin(), ceilingClipHeight.end(), 0);
 	std::fill(floorClipHeight.begin(), floorClipHeight.end(), renderHeight);

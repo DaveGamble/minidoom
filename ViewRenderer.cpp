@@ -274,6 +274,8 @@ void ViewRenderer::moveBy(float fwd, float side)
 	for (const Linedef *l : triggers) trigger(l, false);
 }
 
+void ViewRenderer::jump() { if (feet <= sectorAt(view)->floorHeight) fall = 24 * tic; }
+
 void ViewRenderer::rotateBy(float dt)
 {
 	const float st = clamp(dt, -1.f, 1.f), ct = 1 - st * st / 2;
@@ -441,8 +443,8 @@ void ViewRenderer::render(uint8_t *pScreenBuffer, int iBufferPitch)
 		s.thingsThisFrame = false;
 	}
 	const float floor = sectorAt(view)->floorHeight;
-	if (feet > floor + 3) { fall -= tic * tic * 3; feet += fall; }	// In the air. Anything closer than 3 is just the floor moving.
-	if (feet <= floor + 3) { dip = std::min(dip + floor - feet, 24.f); feet = floor; fall = 0; }	// On the ground. Feet get there at once, eyes catch up.
+	if (fall > 0 || feet > floor + 3) { fall -= tic * tic * 3; feet = std::min(feet + fall, sectorAt(view)->ceilingHeight - player_height); }	// In the air. Anything closer than 3 is just the floor moving.
+	if (feet < floor || (fall <= 0 && feet <= floor + 3)) { dip = std::min(dip + floor - feet, 24.f); feet = floor; fall = std::max(fall, 0.f); }	// On the ground. Feet get there at once, eyes catch up.
 	dip *= 0.8f;
 	const float mx = view.x - lastx, my = view.y - lasty, c = bobc * 0.9797959f - bobs * 0.2f;	// Turn by the angle whose sine is 0.2. Once round is 31 frames.
 	bobs = bobs * 0.9797959f + bobc * 0.2f;

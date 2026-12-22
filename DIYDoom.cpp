@@ -26,7 +26,8 @@ int main(int argc, char* argv[])
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {
 			if (event.type == SDL_MOUSEMOTION) { engine.rotateBy(-0.1 * event.motion.xrel * rotateSpeed);	engine.updatePitch(0.01 * event.motion.yrel); }
-			else if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_SPACE && !event.key.repeat) engine.use();
+			else if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_e) engine.use();
+			else if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_SPACE && !event.key.repeat) engine.jump();
 			else if (event.type == SDL_QUIT || (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE)) isOver = true;
 		}
 		
@@ -37,8 +38,8 @@ int main(int argc, char* argv[])
 		if (keyStates[SDL_SCANCODE_A]) engine.moveBy(0, -mscalar);
 		if (keyStates[SDL_SCANCODE_D]) engine.moveBy(0, mscalar);
 		if (keyStates[SDL_SCANCODE_S]) engine.moveBy(-mscalar, 0);
-		if (keyStates[SDL_SCANCODE_Q]) engine.rotateBy(0.1875f * rotateSpeed);
-		if (keyStates[SDL_SCANCODE_E]) engine.rotateBy(-0.1875f * rotateSpeed);
+//		if (keyStates[SDL_SCANCODE_Q]) engine.rotateBy(0.1875f * rotateSpeed);
+//		if (keyStates[SDL_SCANCODE_E]) engine.rotateBy(-0.1875f * rotateSpeed);
 		
 		void *pixels; int pitch;
 		if (!SDL_LockTexture(texture, NULL, &pixels, &pitch))

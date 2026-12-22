@@ -82,6 +82,7 @@ public:
 	void render(uint8_t *pScreenBuffer, int iBufferPitch);
 	void rotateBy(float dt);
 	void moveBy(float fwd, float side);
+	void jump();
 	void updatePitch(float dp);
 	void use();
 	bool loadMap(const char *mapName);

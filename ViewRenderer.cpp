@@ -615,8 +615,8 @@ void ViewRenderer::drawSeg(const Seg &seg)
 			}
 
 			if (l->sky) DrawSky(l->sky, wallTop, upper);
-			else if (seg.sidedef->uppertexture.size()) DrawTexture(seg.sidedef->uppertexture, wallTop, upper, (flags & kUpperTextureUnpeg) ? yCeiling : yUpper);
-			if (seg.sidedef->lowertexture.size()) DrawTexture(seg.sidedef->lowertexture, lower, wallBottom, (flags & kLowerTextureUnpeg) ? yCeiling : yLower);
+			else DrawTexture(seg.sidedef->uppertexture, wallTop, upper, (flags & kUpperTextureUnpeg) ? yCeiling : yUpper);
+			DrawTexture(seg.sidedef->lowertexture, lower, wallBottom, (flags & kLowerTextureUnpeg) ? yCeiling : yLower);
 			mark(x, 0, std::max(yCeiling, yUpper), z);
 			mark(x, std::min(yFloor, yLower), renderHeight, z);
 			top = std::max(CurrentCeilingEnd, upper);

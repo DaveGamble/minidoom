@@ -174,7 +174,7 @@ void ViewRenderer::moveBy(float fwd, float side)
 {
 	constexpr float radius = 16, skin = 1.f / 32, maxStepUp = 24, maxMove = 4;
 	const float dx = fwd * view.cosa + side * view.sina, dy = fwd * view.sina - side * view.cosa;
-	const float len = sqrtf(dx * dx + dy * dy), reach = len + radius * 2;
+	const float len = fabs(fwd) + fabs(side), reach = len + radius * 2;
 	if (len == 0) return;
 
 	std::vector<const Linedef *> nearby;
@@ -193,6 +193,10 @@ void ViewRenderer::moveBy(float fwd, float side)
 				const float lx = l->end.x - l->start.x, ly = l->end.y - l->start.y, lenSq = lx * lx + ly * ly;
 				const float vx = view.x - l->start.x, vy = view.y - l->start.y, px = x - l->start.x, py = y - l->start.y;
 				const bool right = vx * ly >= vy * lx;
+				const float along = (px * lx + py * ly) / lenSq, pt = clamp(along, 0.f, 1.f);
+				const float bx = px - pt * lx, by = py - pt * ly, bSq = bx * bx + by * by;
+				const bool through = along == pt && (px * ly >= py * lx) != right;
+				if (bSq >= radius * radius && !through) continue;	// Not touching it.
 
 				if (l->lSidedef && l->rSidedef && !(l->flags & 1))	// Can we ignore this because it's effectively a step?
 				{
@@ -200,13 +204,10 @@ void ViewRenderer::moveBy(float fwd, float side)
 					if (there->floorHeight - std::max(floorHere, (float)here->floorHeight) <= maxStepUp) continue;	// Can walk over this one.
 				}
 
-				// a and b: vectors to v and p from the nearest point on the line to each. (0 = start, 1 = end)
-				const float vt = clamp((vx * lx + vy * ly) / lenSq, 0.f, 1.f), along = (px * lx + py * ly) / lenSq, pt = clamp(along, 0.f, 1.f);
-				const float ax = vx - vt * lx, ay = vy - vt * ly, bx = px - pt * lx, by = py - pt * ly;
-
-				float dist = sqrtf(bx * bx + by * by);
-				if (along == pt && (px * ly >= py * lx) != right) dist = -dist;	// Gone through it! -ve also flips the way out.
-				const float overlap = std::min(radius, sqrtf(ax * ax + ay * ay)) - dist;	// Never get closer than radius, or than we already were.
+				// a: the same for v. Never get closer than radius, or than we already were.
+				const float vt = clamp((vx * lx + vy * ly) / lenSq, 0.f, 1.f), ax = vx - vt * lx, ay = vy - vt * ly, aSq = ax * ax + ay * ay;
+				const float dist = through ? -sqrtf(bSq) : sqrtf(bSq);	// -ve also flips the way out.
+				const float overlap = (aSq >= radius * radius ? radius : sqrtf(aSq)) - dist;
 				if (overlap > worst) { worst = overlap; outx = dist ? bx / dist : 0; outy = dist ? by / dist : 0; }
 			}
 			if (worst == 0) { view.x = x; view.y = y; break; }	// Fits! If we never get here, it's too tight, so stay put.

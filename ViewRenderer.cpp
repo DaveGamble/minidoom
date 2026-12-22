@@ -513,11 +513,11 @@ void ViewRenderer::addThing(const Thing &thing, const Seg &seg)
 
 void ViewRenderer::drawSeg(const Seg &seg)
 {
-	if (seg.rSector && !seg.rSector->thingsThisFrame)
+	Sector *r = seg.rSector, *l = seg.lSector;
+	if (r && !r->thingsThisFrame)
 	{
-		(const_cast<Seg&>(seg)).rSector->thingsThisFrame = true;	// Mark it done.
-		
-		for (int i = 0; i < seg.rSector->things.size(); i++) addThing(*seg.rSector->things[i], seg);
+		r->thingsThisFrame = true;	// Mark it done.
+		for (int i = 0; i < r->things.size(); i++) addThing(*r->things[i], seg);
 	}
 	
 	const float toV1x = seg.start.x - view.x, toV1y = seg.start.y - view.y, toV2x = seg.end.x - view.x, toV2y = seg.end.y - view.y; // Vectors from origin to segment ends.
@@ -537,11 +537,11 @@ void ViewRenderer::drawSeg(const Seg &seg)
 	const int x2 = std::min((z2 < ux2) ? renderWidth : distancePlayerToScreen + round(ux2 * halfRenderWidth / z2), renderWidth - 1.f);
 
 	if (x1 == x2) return; // Skip same pixel wall
-	bool solid =  (!seg.lSector || seg.lSector->ceilingHeight <= seg.rSector->floorHeight || seg.lSector->floorHeight >= seg.rSector->ceilingHeight); // Handle walls and closed door
+	bool solid =  (!l || l->ceilingHeight <= r->floorHeight || l->floorHeight >= r->ceilingHeight); // Handle walls and closed door
 
-	if (!solid && (seg.lSector->sky && seg.lSector->sky == seg.rSector->sky) && !seg.sidedef->middletexture.size()
-		&& seg.rSector->floorHeight == seg.lSector->floorHeight
-		&& seg.lSector->floortexture == seg.rSector->floortexture && seg.lSector->lightlevel == seg.rSector->lightlevel) return;
+	if (!solid && (l->sky && l->sky == r->sky) && !seg.sidedef->middletexture.size()
+		&& r->floorHeight == l->floorHeight
+		&& l->floortexture == r->floortexture && l->lightlevel == r->lightlevel) return;
 	
 	const int16_t flags = seg.linedef->flags;
 	const float tdX = seg.sidedef->dx + seg.offset, tdY = seg.sidedef->dy;
@@ -549,7 +549,7 @@ void ViewRenderer::drawSeg(const Seg &seg)
 	const float uA = distancePlayerToScreen * (ux1 + z1) * seg.len * inorm, uB = -z1 * seg.len * inorm, uC = distancePlayerToScreen * (ux1 - ux2 + z1 - z2) * inorm, uD = (z2 - z1) * inorm;
 	const float vA = ca - sa, vB = 2 * sa * invRenderWidth, vC = view.x - 1, vD = -ca - sa, vE = 2 * ca * invRenderWidth, vF = -view.y;
 	const float horizon = halfRenderHeight + view.pitch * halfRenderHeight;
-	auto lit = [&](float z) { return lights[clamp((int)(light_offset + seg.rSector->lightlevel * sector_light_scale + z * light_depth), 0, 31)]; };
+	auto lit = [&](float z) { return lights[clamp((int)(light_offset + r->lightlevel * sector_light_scale + z * light_depth), 0, 31)]; };
 	
 	for (int x = x1; x <= x2; x++)
 	{
@@ -558,7 +558,7 @@ void ViewRenderer::drawSeg(const Seg &seg)
 
 		const float scale = uC + x * uD, dv = 1.f / scale, z = distancePlayerToScreen * dv, skyAng = x * invRenderWidth - 2 * view.angle * M_1_PI;
 		auto yOf = [&](int height) { return horizon + (view.z - height) * scale; };
-		const float yCeiling = yOf(seg.rSector->ceilingHeight), yFloor = yOf(seg.rSector->floorHeight), yUpper = seg.lSector ? yOf(seg.lSector->ceilingHeight) : 0, yLower = seg.lSector ? yOf(seg.lSector->floorHeight) : 0;
+		const float yCeiling = yOf(r->ceilingHeight), yFloor = yOf(r->floorHeight), yUpper = l ? yOf(l->ceilingHeight) : 0, yLower = l ? yOf(l->floorHeight) : 0;
 
 		const float u = (uA + x * uB) * dv + tdX;
 		const uint8_t *lut = lit(z);
@@ -590,15 +590,15 @@ void ViewRenderer::drawSeg(const Seg &seg)
 		};
 				
 		// If we're above the ceiling or below the floor we can't see it, so it gets no rows.
-		int CurrentCeilingEnd = (seg.rSector->ceilingHeight < view.z && !seg.rSector->sky) ? top : std::max(yCeiling, (float)top);
-		int CurrentFloorStart = (view.z < seg.rSector->floorHeight) ? bottom : std::min(yFloor, (float)bottom);
+		int CurrentCeilingEnd = (r->ceilingHeight < view.z && !r->sky) ? top : std::max(yCeiling, (float)top);
+		int CurrentFloorStart = (view.z < r->floorHeight) ? bottom : std::min(yFloor, (float)bottom);
 		int wallTop = std::max(std::min(CurrentCeilingEnd, CurrentFloorStart), top), wallBottom = std::max(CurrentFloorStart, top);
 		
-		drawFlat(seg.rSector->floortexture, std::max((int)horizon, wallBottom), bottom, (view.z - seg.rSector->floorHeight));
-		if (seg.rSector->sky)	DrawSky(seg.rSector->sky, top, wallTop);
-		else drawFlat(seg.rSector->ceilingtexture, top, std::min(wallTop, (int)horizon), (seg.rSector->ceilingHeight - view.z));
+		drawFlat(r->floortexture, std::max((int)horizon, wallBottom), bottom, (view.z - r->floorHeight));
+		if (r->sky)	DrawSky(r->sky, top, wallTop);
+		else drawFlat(r->ceilingtexture, top, std::min(wallTop, (int)horizon), (r->ceilingHeight - view.z));
 
-		if (seg.lSector)
+		if (l)
 		{
 			int upper = std::min((float)CurrentFloorStart, yUpper), lower = std::max(yLower, (float)top);
 			if (seg.sidedef->middletexture.size() && wallTop < wallBottom && yFloor > yCeiling)
@@ -613,7 +613,7 @@ void ViewRenderer::drawSeg(const Seg &seg)
 					renderLaters[x].push_back({p, col, ttop, bot,  v + ttop * dv + tdY - yoffset, dv, z, lut});
 			}
 
-			if (seg.lSector->sky) DrawSky(seg.lSector->sky, wallTop, upper);
+			if (l->sky) DrawSky(l->sky, wallTop, upper);
 			else if (seg.sidedef->uppertexture.size()) DrawTexture(seg.sidedef->uppertexture, wallTop, upper, (flags & kUpperTextureUnpeg) ? yCeiling : yUpper);
 			if (seg.sidedef->lowertexture.size()) DrawTexture(seg.sidedef->lowertexture, lower, wallBottom, (flags & kLowerTextureUnpeg) ? yCeiling : yLower);
 			mark(x, 0, std::max(yCeiling, yUpper), z);

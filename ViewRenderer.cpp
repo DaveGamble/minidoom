@@ -172,9 +172,9 @@ bool ViewRenderer::loadMap(const char *mapName)
 	{
 		view.x = t->x;
 		view.y = t->y;
-		view.angle = t->angle * M_PI / 180;
-		view.cosa = cos(view.angle);
-		view.sina = sin(view.angle);
+		view.cosa = 1.0;
+		view.sina = 0.0;
+		for (int i = 0; i < t->angle; i++) rotateBy(M_PI / 180);
 	}
 	view.z = 41;
 	view.pitch = 0;
@@ -275,12 +275,11 @@ void ViewRenderer::moveBy(float fwd, float side)
 
 void ViewRenderer::rotateBy(float dt)
 {
-	view.angle += dt;
-	view.angle -= M_PI * 2 * floorf(0.5 * view.angle * M_1_PI);
-	view.cosa = cos(view.angle);
-	view.sina = sin(view.angle);
+	const float t = dt / 2, c = view.cosa * (1 - t * t) - view.sina * 2 * t, s = view.sina * (1 - t * t) + view.cosa * 2 * t;
+	const float len = 1 + t * t, renorm = (3 - (c * c + s * s) / (len * len)) / (2 * len);	// Stops rounding errors building up.
+	view.cosa = c * renorm;
+	view.sina = s * renorm;
 }
-
 void ViewRenderer::updatePitch(float dp) { view.pitch = clamp(view.pitch - dp, -1.f, 1.f); }
 
 void ViewRenderer::use()
@@ -556,7 +555,7 @@ void ViewRenderer::drawSeg(const Seg &seg)
 		int &top = ceilingClipHeight[x], &bottom = floorClipHeight[x];	// The rows that are still empty.
 		if (top >= bottom) continue;
 
-		const float scale = uC + x * uD, dv = 1.f / scale, z = distancePlayerToScreen * dv, skyAng = x * invRenderWidth - 2 * view.angle * M_1_PI;
+		const float scale = uC + x * uD, dv = 1.f / scale, z = distancePlayerToScreen * dv;
 		auto yOf = [&](int height) { return horizon + (view.z - height) * scale; };
 		const float yCeiling = yOf(r->ceilingHeight), yFloor = yOf(r->floorHeight);
 
@@ -570,8 +569,9 @@ void ViewRenderer::drawSeg(const Seg &seg)
 		};
 
 		auto DrawSky = [&](const Texture *sky, int from, int to) {
-			int tx = (skyAng - floor(skyAng)) * sky->width;
-			if (tx == sky->width) tx = 0;
+			const float c = vA + vB * x, s = -vD - vE * x, across = s / (fabsf(c) + fabsf(s)), turn = 5 - ((c < 0) ? 2 - across : across), part = turn - (int)turn;
+			const float angle = turn - 0.363f * part * (1 - part) * (1 - 2 * part) + 0.5f;
+			const int tx = (angle - (int)angle) * sky->width;
 			for (int i = from; i < to; i++)
 			{
 				float ty = clamp((i - horizon + halfRenderHeight) * sky->height * invRenderHeight, -1.f, sky->height - 1.f);

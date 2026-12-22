@@ -44,7 +44,7 @@ struct Sector { int16_t floorHeight, ceilingHeight; std::vector<const Flat *> fl
 struct Sidedef { int16_t dx, dy; std::vector<const Texture *> uppertexture, middletexture, lowertexture; Sector *sector; };
 struct Linedef { Vertex start, end; uint16_t flags, type, tag; std::vector<Sector *> targets; Sidedef *rSidedef, *lSidedef; };
 struct Seg { Vertex start, end; const Linedef *linedef; Sidedef *sidedef; float offset, len; Sector *rSector, *lSector; }; // Offset: distance along linedef to start of seg.
-struct Viewpoint { float x, y, angle, cosa, sina, pitch; int16_t z; };
+struct Viewpoint { float x, y, cosa, sina, pitch; int16_t z; };
 
 class WADLoader
 {

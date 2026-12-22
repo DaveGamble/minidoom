@@ -566,8 +566,7 @@ void ViewRenderer::drawSeg(const Seg &seg)
 		auto DrawTexture = [&](const std::vector<const Texture *> &textures, int from, int to, float anchor) {
 			if (!textures.size()) return;
 			const Texture *texture = textures[texframe % textures.size()];
-			if (!texture || to <= from) return;
-			for (int y = from; y < to; y++) screenBuffer[rowlen * y + x] = lut[texture->pixel(u, (y - anchor) * dv + tdY) & 255];
+			if (texture) for (int y = from; y < to; y++) screenBuffer[rowlen * y + x] = lut[texture->pixel(u, (y - anchor) * dv + tdY) & 255];
 		};
 
 		auto DrawSky = [&](const Texture *sky, int from, int to) {
@@ -600,7 +599,7 @@ void ViewRenderer::drawSeg(const Seg &seg)
 
 		if (l)
 		{
-			const float yUpper = l ? yOf(l->ceilingHeight) : 0, yLower = l ? yOf(l->floorHeight) : 0;
+			const float yUpper = yOf(l->ceilingHeight), yLower = yOf(l->floorHeight);
 			int upper = std::min((float)CurrentFloorStart, yUpper), lower = std::max(yLower, (float)top);
 			if (seg.sidedef->middletexture.size() && wallTop < wallBottom && yFloor > yCeiling)
 			{

@@ -556,34 +556,22 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 	const float sinv = view.sina, cosv = view.cosa;
 	const float seglen = seg.len;
 	const float distanceToNormal = (z1 * ux2 - ux1 * z2);
-	const float idistanceToNormal = 1.0 / distanceToNormal; // Distance from origin to rotated wall segment
 	const float zscalar = -distancePlayerToScreen * distanceToNormal;
 	const float uA = distancePlayerToScreen * (ux1 + z1) * seglen, uB = -z1 * seglen, uC = -distancePlayerToScreen * (ux2 - ux1 + z2 - z1), uD = z2 - z1;
-	const float dx = uD * idistanceToNormal, x1z = uC * idistanceToNormal + x1 * dx;
-
 	const float vG = distancePlayerToScreen * (view.z - seg.rSector->floorHeight), vH = distancePlayerToScreen * (seg.rSector->ceilingHeight - view.z);
 	const float vA = cosv - sinv, vB = 2 * sinv * invRenderWidth, vC = view.x - 1, vD = -cosv - sinv, vE = 2 * cosv * invRenderWidth, vF = -view.y;
-
-	const float dyCeiling = (seg.rSector->ceilingHeight - view.z) * dx;
-	const float dyFloor = (seg.rSector->floorHeight - view.z) * dx;
-	const float dyUpper = seg.lSector ? (seg.lSector->ceilingHeight - view.z) * dx : 0;
-	const float dyLower = seg.lSector ? (seg.lSector->floorHeight - view.z) * dx : 0;
-	const float dSkyAng = invRenderWidth;
-
 	const float horizon = halfRenderHeight + view.pitch * halfRenderHeight;
 
-	float yCeiling = horizon + (seg.rSector->ceilingHeight - view.z) * x1z;
-	float yFloor = horizon + (seg.rSector->floorHeight - view.z) * x1z;
-	float yUpper = seg.lSector ? horizon + (seg.lSector->ceilingHeight - view.z) * x1z : 0;
-	float yLower = seg.lSector ? horizon + (seg.lSector->floorHeight - view.z) * x1z : 0;
-	float skyAng = x1 * dSkyAng - 2 * view.angle / M_PI;
-	
-	for (int x = x1; x <= x2; x++, yUpper += dyUpper, yLower += dyLower, yCeiling += dyCeiling, yFloor += dyFloor, skyAng += dSkyAng)
+	for (int x = x1; x <= x2; x++)
 	{
 		if (ceilingClipHeight[x] >= floorClipHeight[x]) continue;	// No empty rows left in this column.
 
 		const float iz = 1.f / (uC + x * uD);
 		const float z = zscalar * iz;
+		const float scale = distancePlayerToScreen / z, skyAng = x * invRenderWidth - 2 * view.angle * M_1_PI;
+		auto yOf = [&](int height) { return horizon + (view.z - height) * scale; };
+		const float yCeiling = yOf(seg.rSector->ceilingHeight), yFloor = yOf(seg.rSector->floorHeight), yUpper = seg.lSector ? yOf(seg.lSector->ceilingHeight) : 0, yLower = seg.lSector ? yOf(seg.lSector->floorHeight) : 0;
+
 		const float u = (uA + x * uB) * iz + tdX;
 		int light = light_offset + seg.rSector->lightlevel * sector_light_scale +  z * light_depth;
 		const uint8_t *lut = lights[clamp(light, 0, 31)];

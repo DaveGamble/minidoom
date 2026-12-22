@@ -580,7 +580,7 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 		auto DrawSky = [&](const Texture *sky, int from, int to) {
 			int tx = (skyAng - floor(skyAng)) * sky->width;
 			if (tx == sky->width) tx = 0;
-			for (int i = from; i < renderHeight; i++)
+			for (int i = from; i < to; i++)
 			{
 				float ty = clamp((i - horizon + halfRenderHeight) * sky->height * invRenderHeight, -1.f, sky->height - 1.f);
 				screenBuffer[rowlen * i + x] = lights[0][sky->pixel((ty < 0) ? sky->width / 2 : tx, std::max(ty, 0.f))];

@@ -99,7 +99,7 @@ protected:
 	const Thing* getThing(int id) const { for (const Thing& t : things) if (t.type == id) return &t; return nullptr; }
 	void updatePlayerSubSectorHeight();
 	
-	void findIntersectingNodes(int n, int x1, int y1, int x2, int y2, std::vector<const Linedef*>& out, int size) const;
+	void findLinesInBox(int n, float x1, float y1, float x2, float y2, std::vector<const Linedef*>& out) const;
 	Sector *sectorAt(const Viewpoint &v) const;
 	bool isPointOnLeftSide(const Viewpoint &v, int node) const;
 	

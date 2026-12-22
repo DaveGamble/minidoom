@@ -147,62 +147,14 @@ ViewRenderer::ViewRenderer(int renderXSize, int renderYSize, const char *wadname
 
 ViewRenderer::~ViewRenderer() {delete[] screenBuffer;}
 
-static bool doesLineSegmentIntersect(const Linedef *l, int x1, int y1, int x2, int y2, int *wherex = nullptr, int *wherey = nullptr)
-{
-	const int Ax = x2 - x1, Ay = y2 - y1, Bx = l->start.x - l->end.x, By = l->start.y - l->end.y, Cx = x1 - l->start.x, Cy = y1 - l->start.y;
-	
-	const int x1lo = (Ax < 0) ? x2 : x1, x1hi = (Ax < 0) ? x1 : x2, y1lo = (Ay < 0) ? y2 : y1, y1hi = (Ay < 0) ? y1 : y2;
-	if (Bx > 0) { if( x1hi < l->end.x || l->start.x < x1lo) return false; } else if (x1hi < l->start.x || l->end.x < x1lo) return false;
-	if (By > 0) { if (y1hi < l->end.y || l->start.y < y1lo) return false; } else if (y1hi < l->start.y || l->end.y < y1lo) return false;
-
-	int den = Ay * Bx - Ax * By, tn = By * Cx - Bx * Cy;
-	if (!den) return false;
-	if (den > 0) { if (tn < 0 || tn > den) return false; } else if (tn > 0 || tn < den) return false;
-	int un = Ax * Cy - Ay * Cx;
-	if (den > 0) { if (un < 0 || un > den) return false; } else if (un > 0 || un < den) return false;
-
-	if (wherex) *wherex = x1 + (tn * Ax + (((tn * Ax >= 0) == (den >= 0)) ? den/2 : -den/2)) / den;
-	if (wherey) *wherey = y1 + (un * Ay + (((un * Ay >= 0) == (den >= 0)) ? den/2 : -den/2)) / den;
-	return true;
-}
-
-
-static bool doesLineSegmentIntersectPlayerMovement(const Linedef *l, int x1, int y1, int x2, int y2, int size)
-{
-	if (doesLineSegmentIntersect(l, x2 - size, y2 + size, x2 + size, y2 + size)) return true;
-	if (doesLineSegmentIntersect(l, x2 - size, y2 - size, x2 + size, y2 - size)) return true;
-	if (doesLineSegmentIntersect(l, x2 + size, y2 - size, x2 + size, y2 + size)) return true;
-	if (doesLineSegmentIntersect(l, x2 - size, y2 - size, x2 - size, y2 + size)) return true;
-	if (doesLineSegmentIntersect(l, x1 - size, y1 - size, x2 - size, y2 - size)) return true;
-	if (doesLineSegmentIntersect(l, x1 + size, y1 - size, x2 + size, y2 - size)) return true;
-	if (doesLineSegmentIntersect(l, x1 - size, y1 + size, x2 - size, y2 + size)) return true;
-	if (doesLineSegmentIntersect(l, x1 + size, y1 + size, x2 + size, y2 + size)) return true;
-	return false;
-}
-
-static void repairViewQuantization(const Linedef *l, Viewpoint& view, float &dx, float &dy, int size)
-{
-	if (doesLineSegmentIntersectPlayerMovement(l, view.x, view.y, view.x + dx, view.y + dy, size))
-	{
-		int tries[8][2] = {{0,1}, {0,-1}, {1,0}, {-1,0}, {1,1}, {1,-1}, {-1,1}, {-1,-1}};
-		int i = 0;
-		while (i < 8 && doesLineSegmentIntersectPlayerMovement(l, view.x, view.y, view.x + dx + tries[i][0], view.y + dy + tries[i][1], size)) i++;
-		if (i != 8) {dx += tries[i][0]; dy += tries[i][1];}
-	}
-}
-
-void ViewRenderer::findIntersectingNodes(int n, int x1, int y1, int x2, int y2, std::vector<const Linedef*>& out, int size) const
+void ViewRenderer::findLinesInBox(int n, float x1, float y1, float x2, float y2, std::vector<const Linedef*>& out) const
 {
 	if (!(n & kSubsectorIdentifier))	// Traverse BSP to find subsectors
 	{
 		int sides = 0;
-		for (int i = 0; i < 4; i++)
-		{
-			sides += isPointOnLeftSide({(float)(x1 + (i & 1 ? 1 : -1) * size), (float)(y1 + (i & 2 ? 1 : -1) * size)}, n);
-			sides += isPointOnLeftSide({(float)(x2 + (i & 1 ? 1 : -1) * size), (float)(y2 + (i & 2 ? 1 : -1) * size)}, n);
-		}
-		if (sides != 0) findIntersectingNodes(nodes[n].lChild, x1, y1, x2, y2, out, size);
-		if (sides != 8) findIntersectingNodes(nodes[n].rChild, x1, y1, x2, y2, out, size);
+		for (int i = 0; i < 4; i++) sides += isPointOnLeftSide({(i & 1) ? x2 : x1, (i & 2) ? y2 : y1}, n);
+		if (sides != 0) findLinesInBox(nodes[n].lChild, x1, y1, x2, y2, out);
+		if (sides != 4) findLinesInBox(nodes[n].rChild, x1, y1, x2, y2, out);
 		return;
 	}
 
@@ -210,63 +162,60 @@ void ViewRenderer::findIntersectingNodes(int n, int x1, int y1, int x2, int y2, 
 	for (int i = 0; i < sub.numSegs; i++)
 	{
 		const Linedef *l = segs[sub.firstSeg + i].linedef;
-		if (doesLineSegmentIntersectPlayerMovement(l, x1, y1, x2, y2, size)) out.push_back(l);
+		bool alreadyfound = false; for (int j = 0; !alreadyfound && j < out.size() ; j++) if (out[j] == l) alreadyfound = true;
+		if (alreadyfound) continue;
+		if ((l->start.x < x1 && l->end.x < x1) || (l->start.x > x2 && l->end.x > x2)) continue;	// skip out of range.
+		if ((l->start.y < y1 && l->end.y < y1) || (l->start.y > y2 && l->end.y > y2)) continue;
+		out.push_back(l);
 	}
 }
 
 void ViewRenderer::moveBy(float fwd, float side)
 {
-	constexpr int size = 16 / 2;
-	float dx = fwd * view.cosa + side * view.sina, dy = fwd * view.sina - side * view.cosa;
-	std::vector<const Linedef *> out;
-	findIntersectingNodes((int)nodes.size() - 1, view.x, view.y, view.x + dx, view.y + dy, out, size);
+	constexpr float radius = 16, skin = 1.f / 32, maxStepUp = 24, maxMove = 4;
+	const float dx = fwd * view.cosa + side * view.sina, dy = fwd * view.sina - side * view.cosa;
+	const float len = sqrtf(dx * dx + dy * dy), reach = len + radius * 2;
+	if (len == 0) return;
+
+	std::vector<const Linedef *> nearby;
+	findLinesInBox((int)nodes.size() - 1, view.x - reach, view.y - reach, view.x + reach, view.y + reach, nearby);
 	
-	std::vector<const Linedef *> hits, triggers;
-	for (const Linedef *l : out)
+	const int steps = ceilf(len / maxMove);
+	for (int s = 0; s < steps; s++)
 	{
-		if (!l->lSidedef || (l->flags & 1)) hits.push_back(l);
-		else if (l->lSidedef->sector->floorHeight > view.z + 2 && (view.x + dx - l->start.x) * (l->end.y - l->start.y) <= (view.y + dy - l->start.y) * (l->end.x - l->start.x)) hits.push_back(l);
-		else triggers.push_back(l); // split 'em
-	}
-		
-	if (hits.size())
-	{
-		float mint = 1;
-		const Linedef *nearest = hits[0];
-		for (const Linedef *l : hits)
+		const float floorHere = sectorAt(view)->floorHeight;
+		float x = view.x + dx / steps, y = view.y + dy / steps;
+		for (int tries = 0; tries < 8; tries++)
 		{
-			if (l == nearest) continue;
-			float t = 0;
-			for (float scl = 0.5; scl >= 0.0625; scl *= 0.5)
-				if (!doesLineSegmentIntersectPlayerMovement(l, view.x, view.y, view.x + dx * (t + scl), view.y + dy * (t + scl), size)) t += scl;
-			if (t < mint) {nearest = l; mint = t;}
-		}
-		
-		float ldx = nearest->end.x - nearest->start.x, ldy = nearest->end.y - nearest->start.y;
-		float proj = (ldx * dx + ldy * dy) / (ldx * ldx + ldy * ldy);
-		dx = ldx * proj;
-		dy = ldy * proj;
-		repairViewQuantization(nearest, view, dx, dy, size);
-		mint = 1;
-		for (const Linedef *l : hits)
-		{
-			if (!doesLineSegmentIntersectPlayerMovement(l, view.x, view.y, view.x + dx, view.y + dy, size)) continue;
-			float t = 0;
-			for (float scl = 0.5; scl >= 0.0625; scl *= 0.5)
-				if (!doesLineSegmentIntersectPlayerMovement(l, view.x, view.y, view.x + dx * (t + scl), view.y + dy + (t * scl), size)) t += scl;
-			if (t < mint) mint = t;
-		}
-		if (mint != 1)
-		{
-			dx *= mint;
-			dy *= mint;
-			repairViewQuantization(nearest, view, dx, dy, size);
+			float worst = 0, outx = 0, outy = 0;
+			for (const Linedef *l : nearby)
+			{
+				const float lx = l->end.x - l->start.x, ly = l->end.y - l->start.y, lenSq = lx * lx + ly * ly;
+				const float vx = view.x - l->start.x, vy = view.y - l->start.y, px = x - l->start.x, py = y - l->start.y;
+				const bool right = vx * ly >= vy * lx;
+
+				if (l->lSidedef && l->rSidedef && !(l->flags & 1))	// Can we ignore this because it's effectively a step?
+				{
+					const Sector *here = (right ? l->rSidedef : l->lSidedef)->sector, *there = (right ? l->lSidedef : l->rSidedef)->sector;
+					if (there->floorHeight - std::max(floorHere, (float)here->floorHeight) <= maxStepUp) continue;	// Can walk over this one.
+				}
+
+				// a and b: vectors to v and p from the nearest point on the line to each. (0 = start, 1 = end)
+				const float vt = clamp((vx * lx + vy * ly) / lenSq, 0.f, 1.f), along = (px * lx + py * ly) / lenSq, pt = clamp(along, 0.f, 1.f);
+				const float ax = vx - vt * lx, ay = vy - vt * ly, bx = px - pt * lx, by = py - pt * ly;
+
+				float dist = sqrtf(bx * bx + by * by);
+				if (along == pt && (px * ly >= py * lx) != right) dist = -dist;	// Gone through it! -ve also flips the way out.
+				const float overlap = std::min(radius, sqrtf(ax * ax + ay * ay)) - dist;	// Never get closer than radius, or than we already were.
+				if (overlap > worst) { worst = overlap; outx = dist ? bx / dist : 0; outy = dist ? by / dist : 0; }
+			}
+			if (worst == 0) { view.x = x; view.y = y; break; }	// Fits! If we never get here, it's too tight, so stay put.
+			x += outx * (worst + skin);
+			y += outy * (worst + skin);
 		}
 	}
 
 	// Process triggers!
-	view.x += dx;
-	view.y += dy;
 }
 
 void ViewRenderer::rotateBy(float dt)

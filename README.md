@@ -5,7 +5,6 @@ It's in a very rough state, and includes SDL2 directly. It may make your eyes bl
 TODO:
 Wishlist:
 - View bob?
-- Be really cool if we could do, like, doors and floor movements and stuff?
 - SFX / Music
 - A nice interface for selecting weapons and drawing firing animations?
 - Lighting effects more like the original

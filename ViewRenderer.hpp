@@ -99,7 +99,6 @@ protected:
 	enum { thing_collectible = 1, thing_obstructs = 2, thing_hangs = 4, thing_artefact = 8 };
 
 	const Thing* getThing(int id) const { for (const Thing& t : things) if (t.type == id) return &t; return nullptr; }
-	void updatePlayerSubSectorHeight();
 	
 	void findLinesInBox(int n, float x1, float y1, float x2, float y2, std::vector<const Linedef*>& out) const;
 	void trigger(const Linedef *l, bool used);

@@ -440,7 +440,7 @@ void ViewRenderer::render(uint8_t *pScreenBuffer, int iBufferPitch)
 
 		s.thingsThisFrame = false;
 	}
-	updatePlayerSubSectorHeight();
+	view.z = 41 + sectorAt(view)->floorHeight;
 	texframe = frame / 20;
 	std::fill(ceilingClipHeight.begin(), ceilingClipHeight.end(), 0);
 	std::fill(floorClipHeight.begin(), floorClipHeight.end(), renderHeight);
@@ -631,11 +631,6 @@ void ViewRenderer::drawSeg(const Seg &seg)
 	}
 }
 
-
-void ViewRenderer::updatePlayerSubSectorHeight()
-{
-	view.z = 41 + sectorAt(view)->floorHeight;
-}
 
 Sector *ViewRenderer::sectorAt(const Viewpoint &v) const
 {

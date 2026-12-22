@@ -177,7 +177,7 @@ void ViewRenderer::moveBy(float fwd, float side)
 	const float len = fabs(fwd) + fabs(side), reach = len + radius * 2;
 	if (len == 0) return;
 
-	std::vector<const Linedef *> nearby;
+	std::vector<const Linedef *> nearby, triggers;
 	findLinesInBox((int)nodes.size() - 1, view.x - reach, view.y - reach, view.x + reach, view.y + reach, nearby);
 	
 	const int steps = ceilf(len / maxMove);
@@ -210,7 +210,21 @@ void ViewRenderer::moveBy(float fwd, float side)
 
 				worst = allowedSq - bSq; outx = bx; outy = by; outSq = bSq;
 			}
-			if (worst == 0) { view.x = x; view.y = y; break; }	// Fits! If we never get here, it's too tight, so stay put.
+			if (worst == 0)	// Fits! If we never get here, it's too tight, so stay put.
+			{
+				const float mx = x - view.x, my = y - view.y;	// The move we actually made.
+				for (const Linedef *l : nearby)
+				{
+					if (!l->type) continue;
+					const float lx = l->end.x - l->start.x, ly = l->end.y - l->start.y;
+					const float vx = view.x - l->start.x, vy = view.y - l->start.y, px = x - l->start.x, py = y - l->start.y;
+					const bool changedSides = (vx * ly >= vy * lx) != (px * ly >= py * lx);	// v and p are on different sides of the line...
+					const bool betweenEnds = (vx * my >= vy * mx) != ((vx - lx) * my >= (vy - ly) * mx);	// ...and its ends are on different sides of the move.
+					if (changedSides && betweenEnds) triggers.push_back(l);
+				}
+				view.x = x; view.y = y;
+				break;
+			}
 			if (outSq == 0) break;	// Dead on the line, so there's no way out to follow. Stay put.
 			const float push = (outSq < 0 ? -1 : 1) * (sqrtf(worst + outSq) + skin) / sqrtf(fabsf(outSq)) - 1;	// Stretch b until it's long enough. -ve flips it to the other side.
 			x += outx * push;

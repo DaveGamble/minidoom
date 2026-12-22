@@ -551,10 +551,8 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 	const int16_t flags = seg.linedef->flags;
 	const float tdX = seg.sidedef->dx + seg.offset, tdY = seg.sidedef->dy;
 	const float sinv = view.sina, cosv = view.cosa;
-	const float seglen = seg.len;
-	const float distanceToNormal = (z1 * ux2 - ux1 * z2), iDistanceToNormal = 1.f / distanceToNormal;
-	const float zscalar = -distancePlayerToScreen * distanceToNormal;
-	const float uA = distancePlayerToScreen * (ux1 + z1) * seglen, uB = -z1 * seglen, uC = -distancePlayerToScreen * (ux2 - ux1 + z2 - z1), uD = z2 - z1;
+	const float inorm = 1.f / (ux1 * z2 - z1 * ux2);
+	const float uA = distancePlayerToScreen * (ux1 + z1) * seg.len * inorm, uB = -z1 * seg.len * inorm, uC = distancePlayerToScreen * (ux1 - ux2 + z1 - z2) * inorm, uD = (z2 - z1) * inorm;
 	const float vG = distancePlayerToScreen * (view.z - seg.rSector->floorHeight), vH = distancePlayerToScreen * (seg.rSector->ceilingHeight - view.z);
 	const float vA = cosv - sinv, vB = 2 * sinv * invRenderWidth, vC = view.x - 1, vD = -cosv - sinv, vE = 2 * cosv * invRenderWidth, vF = -view.y;
 	const float horizon = halfRenderHeight + view.pitch * halfRenderHeight;
@@ -564,13 +562,11 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 	{
 		if (ceilingClipHeight[x] >= floorClipHeight[x]) continue;	// No empty rows left in this column.
 
-		const float iz = 1.f / (uC + x * uD);
-		const float z = zscalar * iz;
-		const float scale = (uC + x * uD) * -iDistanceToNormal, skyAng = x * invRenderWidth - 2 * view.angle * M_1_PI, dv = -distanceToNormal * iz;
+		const float scale = uC + x * uD, dv = 1.f / scale, z = distancePlayerToScreen * dv, skyAng = x * invRenderWidth - 2 * view.angle * M_1_PI;
 		auto yOf = [&](int height) { return horizon + (view.z - height) * scale; };
 		const float yCeiling = yOf(seg.rSector->ceilingHeight), yFloor = yOf(seg.rSector->floorHeight), yUpper = seg.lSector ? yOf(seg.lSector->ceilingHeight) : 0, yLower = seg.lSector ? yOf(seg.lSector->floorHeight) : 0;
 
-		const float u = (uA + x * uB) * iz + tdX;
+		const float u = (uA + x * uB) * dv + tdX;
 		const uint8_t *lut = lit(z);
 
 		auto DrawTexture = [&](const std::vector<const Texture *> &textures, int from, int to, float anchor) {

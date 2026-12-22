@@ -599,7 +599,7 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 		int CurrentCeilingEnd = (seg.rSector->ceilingHeight < view.z && !seg.rSector->sky) ? top : std::max(yCeiling, (float)top);
 		int CurrentFloorStart = (view.z < seg.rSector->floorHeight) ? bottom : std::min(yFloor, (float)bottom);
 		int ceilbot = std::min(CurrentCeilingEnd, CurrentFloorStart), floortop = std::max(CurrentFloorStart, top);
-		int midtop = std::max(ceilbot, top), midbot = floortop;
+		int midtop = std::max(ceilbot, top);
 		
 		drawFlat(seg.rSector->floortexture, std::max((int)horizon, floortop), bottom, (view.z - seg.rSector->floorHeight));
 		if (seg.rSector->sky)	DrawSky(seg.rSector->sky, top, ceilbot);
@@ -608,7 +608,7 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 		if (seg.lSector)
 		{
 			int upper = std::min((float)CurrentFloorStart, yUpper), lower = std::max(yLower, (float)top);
-			if (seg.sidedef->middletexture.size() && midtop < midbot && yFloor > yCeiling)
+			if (seg.sidedef->middletexture.size() && midtop < floortop && yFloor > yCeiling)
 			{
 				int top = std::max(upper, ceilbot), bot = std::min(lower, floortop);
 				const Texture *tex = seg.sidedef->middletexture[texframe % seg.sidedef->middletexture.size()];
@@ -630,7 +630,7 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 		}
 		else
 		{
-			DrawTexture(seg.sidedef->middletexture, midtop, midbot, (flags & kLowerTextureUnpeg) ? yFloor : yCeiling);
+			DrawTexture(seg.sidedef->middletexture, midtop, floortop, (flags & kLowerTextureUnpeg) ? yFloor : yCeiling);
 			mark(x, 0, renderHeight, z);
 		}
 		if (solid) bottom = -1;	// Nothing gets drawn behind this, so the column's full.

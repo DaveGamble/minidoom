@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <list>
 #include <string>
 #include <vector>
 
@@ -92,7 +91,6 @@ protected:
 	struct Subsector { uint16_t numSegs, firstSeg; };
 	struct BBox { int16_t top, bottom, left, right; };
 	struct Node { int16_t x, y, dx, dy; BBox rBox, lBox; uint16_t rChild, lChild; };
-	struct SolidSegmentRange { int start, end; };
 	struct renderMark {int from, to; float z; };
 	struct renderLater {const Patch *patch; int column, from, to; float v, dv, z; const uint8_t *light;};
 
@@ -110,7 +108,7 @@ protected:
 	bool isPointOnLeftSide(const Viewpoint &v, int node) const;
 	
 	void renderBSPNodes(int iNodeID);
-	void storeWallRange(const Seg &seg, int x1, int x2, float ux1, float ux2, float z1, float z2);
+	void storeWallRange(const Seg &seg, int x1, int x2, bool solid, float ux1, float ux2, float z1, float z2);
 	void addWallInFOV(const Seg &seg);
 	void addThing(const Thing &thing, const Seg &seg);
 	void mark(int x, int from, int to, float z) { if (to >= from) renderMarks[x].push_back({from, to, z}); }
@@ -131,7 +129,6 @@ protected:
 	int renderWidth, renderHeight, halfRenderWidth, halfRenderHeight, distancePlayerToScreen;
 	float invRenderWidth, invRenderHeight;
 	std::vector<std::vector<renderMark> > renderMarks;
-	std::list<SolidSegmentRange> solidWallRanges;
 	std::vector<int> floorClipHeight, ceilingClipHeight;
 	std::vector<std::vector<renderLater> > renderLaters;
 	uint8_t lights[34][256], *screenBuffer;

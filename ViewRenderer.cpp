@@ -442,9 +442,6 @@ void ViewRenderer::render(uint8_t *pScreenBuffer, int iBufferPitch)
 	}
 	updatePlayerSubSectorHeight();
 	texframe = frame / 20;
-	solidWallRanges.clear();
-	solidWallRanges.push_back({INT_MIN, -1});
-	solidWallRanges.push_back({renderWidth, INT_MAX});
 	std::fill(ceilingClipHeight.begin(), ceilingClipHeight.end(), 0);
 	std::fill(floorClipHeight.begin(), floorClipHeight.end(), renderHeight);
 
@@ -546,40 +543,10 @@ void ViewRenderer::addWallInFOV(const Seg &seg)
 		&& seg.rSector->floorHeight == seg.lSector->floorHeight
 		&& seg.lSector->floortexture == seg.rSector->floortexture && seg.lSector->lightlevel == seg.rSector->lightlevel) return;
 	
-	if (solid && solidWallRanges.size() < 2) return;
-
-	std::list<SolidSegmentRange>::iterator f = solidWallRanges.begin(); while (x1 - 1 > f->end) ++f;
-
-	if (x1 < f->start)
-	{
-		if (x2 < f->start - 1)
-		{
-			storeWallRange(seg, x1, x2, tov1x, tov2x, tov1z, tov2z); //All of the wall is visible, so insert it
-			if (solid) solidWallRanges.insert(f, {x1, x2});
-			return;
-		}
-		storeWallRange(seg, x1, f->start - 1, tov1x, tov2x, tov1z, tov2z); // The end is already included, just update start
-		if (solid) f->start = x1;
-	}
-	
-	if (x2 <= f->end) return; // This part is already occupied
-	std::list<SolidSegmentRange>::iterator nextWall = f;
-	while (x2 >= next(nextWall, 1)->start - 1)
-	{
-		storeWallRange(seg, nextWall->end + 1, next(nextWall, 1)->start - 1, tov1x, tov2x, tov1z, tov2z); // partialy clipped by other walls, store each fragment
-		if (x2 > (++nextWall)->end) continue;
-		if (!solid) return;
-		f->end = nextWall->end;
-		solidWallRanges.erase(++f, ++nextWall);
-		return;
-	}
-	storeWallRange(seg, nextWall->end + 1, x2, tov1x, tov2x, tov1z, tov2z);
-	if (!solid) return;
-	f->end = x2;
-	if (nextWall != f) solidWallRanges.erase(++f, ++nextWall);
+	storeWallRange(seg, x1, std::min(x2, renderWidth - 1), solid, tov1x, tov2x, tov1z, tov2z);
 }
 
-void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, float ux1, float ux2, float z1, float z2)
+void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, float ux1, float ux2, float z1, float z2)
 {
 	const int16_t flags = seg.linedef->flags;
 	const float roomHeight = seg.rSector->ceilingHeight - seg.rSector->floorHeight;
@@ -611,8 +578,10 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, float ux1, flo
 	float yLower = seg.lSector ? horizon + (seg.lSector->floorHeight - view.z) * x1z : 0;
 	float skyAng = x1 * dSkyAng - 2 * view.angle / M_PI;
 	
-	for (int x = x1; x <= x2; x++)
+	for (int x = x1; x <= x2; x++, yUpper += dyUpper, yLower += dyLower, yCeiling += dyCeiling, yFloor += dyFloor, skyAng += dSkyAng)
 	{
+		if (ceilingClipHeight[x] >= floorClipHeight[x]) continue;	// No empty rows left in this column.
+
 		const float iz = 1.f / (uC + x * uD);
 		const float z = zscalar * iz;
 		const float u = (uA + x * uB) * iz + tdX;
@@ -707,14 +676,8 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, float ux1, flo
 		{
 			DrawTexture(seg.sidedef->middletexture, midtop, midbot, yCeiling, yFloor, roomHeight, 1);
 			mark(x, 0, renderHeight, z);
-			ceilingClipHeight[x] = renderHeight;
-			floorClipHeight[x] = -1;
 		}
-		yUpper += dyUpper;
-		yLower += dyLower;
-		yCeiling += dyCeiling;
-		yFloor += dyFloor;
-		skyAng += dSkyAng;
+		if (solid) floorClipHeight[x] = -1;	// Nothing gets drawn behind this, so the column's full.
 	}
 }
 

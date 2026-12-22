@@ -104,7 +104,6 @@ protected:
 	
 	void findLinesInBox(int n, float x1, float y1, float x2, float y2, std::vector<const Linedef*>& out) const;
 	void trigger(const Linedef *l, bool used);
-	void updateSector(Sector &s);
 	Sector *sectorAt(const Viewpoint &v) const;
 	bool isPointOnLeftSide(const Viewpoint &v, int node) const;
 	

@@ -271,6 +271,16 @@ void ViewRenderer::moveBy(float fwd, float side)
 	for (const Linedef *l : triggers) trigger(l, false);
 }
 
+void ViewRenderer::rotateBy(float dt)
+{
+	view.angle += dt;
+	view.angle -= M_PI * 2 * floorf(0.5 * view.angle * M_1_PI);
+	view.cosa = cos(view.angle);
+	view.sina = sin(view.angle);
+}
+
+void ViewRenderer::updatePitch(float dp) { view.pitch = clamp(view.pitch - dp, -1.f, 1.f); }
+
 void ViewRenderer::use()
 {
 	const float reach = 64, mx = view.cosa * reach, my = view.sina * reach;	// An arm's length in front of us.
@@ -341,10 +351,10 @@ void ViewRenderer::trigger(const Linedef *l, bool used)
 	if (started && strchr(info->act, '1')) linedefs[l - linedefs.data()].type = 0;	// That's its one go used up.
 }
 
-void ViewRenderer::updateSector(Sector &s)
+void ViewRenderer::render(uint8_t *pScreenBuffer, int iBufferPitch)
 {
-	auto move = [](int16_t &height, Motion &m)
-	{
+	frame++;
+	auto move = [](int16_t &height, Motion &m) {
 		if (!m.speed) return;
 		if (height < m.to) height = std::min(height + m.speed, m.to);
 		else if (height > m.to) height = std::max(height - m.speed, m.to);
@@ -352,31 +362,18 @@ void ViewRenderer::updateSector(Sector &s)
 		else if (m.wait) m.wait--;
 		else m.to = m.back;	// Head home.
 	};
-	move(s.floorHeight, s.floor);
-	const bool onHead = s.ceiling.to < s.ceilingHeight && s.ceilingHeight - s.ceiling.speed < s.floorHeight + player_height && sectorAt(view) == &s;
-	if (!onHead) move(s.ceilingHeight, s.ceiling);	// Don't shut the door on Doomguy.
+	for (Sector &s : sectors)
+	{
+		move(s.floorHeight, s.floor);
+		const bool onHead = s.ceiling.to < s.ceilingHeight && s.ceilingHeight - s.ceiling.speed < s.floorHeight + player_height && sectorAt(view) == &s;
+		if (!onHead) move(s.ceilingHeight, s.ceiling);	// Don't shut the door on Doomguy.
 
-	if (s.type == 2 || s.type == 4 || s.type == 12) s.lightlevel = ((frame % 60) < 30) ? s.maxlightlevel : s.minlightlevel;
-	if (s.type == 3 || s.type == 13) s.lightlevel = ((frame % 120) < 60) ? s.maxlightlevel : s.minlightlevel;
-	if (s.type == 1) s.lightlevel = (rand() & 1) ? s.maxlightlevel : s.minlightlevel;
+		if (s.type == 2 || s.type == 4 || s.type == 12) s.lightlevel = ((frame % 60) < 30) ? s.maxlightlevel : s.minlightlevel;
+		if (s.type == 3 || s.type == 13) s.lightlevel = ((frame % 120) < 60) ? s.maxlightlevel : s.minlightlevel;
+		if (s.type == 1) s.lightlevel = (rand() & 1) ? s.maxlightlevel : s.minlightlevel;
 
-	s.thingsThisFrame = false;
-}
-
-void ViewRenderer::rotateBy(float dt)
-{
-	view.angle += dt;
-	view.angle -= M_PI * 2 * floorf(0.5 * view.angle * M_1_PI);
-	view.cosa = cos(view.angle);
-	view.sina = sin(view.angle);
-}
-
-void ViewRenderer::updatePitch(float dp) { view.pitch = clamp(view.pitch - dp, -1.f, 1.f); }
-
-void ViewRenderer::render(uint8_t *pScreenBuffer, int iBufferPitch)
-{
-	frame++;
-	for (Sector &s : sectors) updateSector(s);
+		s.thingsThisFrame = false;
+	}
 	updatePlayerSubSectorHeight();
 	texframe = frame / 20;
 	solidWallRanges.clear();

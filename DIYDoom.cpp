@@ -22,6 +22,7 @@ int main(int argc, char* argv[])
 	bool isOver = false;
 	while (!isOver)
 	{
+		const Uint32 start = SDL_GetTicks();	// At the top of the loop.
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {
 			if (event.type == SDL_MOUSEMOTION) { engine.rotateBy(-0.1 * event.motion.xrel * rotateSpeed);	engine.updatePitch(0.01 * event.motion.yrel); }
@@ -47,7 +48,7 @@ int main(int argc, char* argv[])
 		}
 		SDL_RenderCopy(sdl_renderer, texture, nullptr, nullptr);
 		SDL_RenderPresent(sdl_renderer);
-		SDL_Delay(16); // wait 1000/60, as int. how many miliseconds per frame
+		SDL_Delay(std::max(0, 16 - (int)(SDL_GetTicks() - start))); // wait 1000/60, as int. how many miliseconds per frame
 	}
 	SDL_DestroyRenderer(sdl_renderer);
 	SDL_DestroyWindow(window);

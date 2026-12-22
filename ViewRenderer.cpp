@@ -229,7 +229,7 @@ void ViewRenderer::moveBy(float fwd, float side)
 	{
 		if (!l->lSidedef || (l->flags & 1)) hits.push_back(l);
 		else if (l->lSidedef->sector->floorHeight > view.z + 2 && (view.x + dx - l->start.x) * (l->end.y - l->start.y) <= (view.y + dy - l->start.y) * (l->end.x - l->start.x)) hits.push_back(l);
-		else triggers.push_back(l);	// split 'em
+		else triggers.push_back(l); // split 'em
 	}
 		
 	if (hits.size())
@@ -344,8 +344,8 @@ void ViewRenderer::addThing(const Thing &thing, const Seg &seg)
 {
 	const Patch *patch = thing.imgs[texframe % thing.imgs.size()];
 	if (!patch) return;
-	const float toV1x = thing.x - view.x, toV1y = thing.y - view.y;	// Vectors from origin to segment ends.
-	const float ca = view.cosa, sa = view.sina, tz = toV1x * ca + toV1y * sa, tx = toV1x * sa - toV1y * ca;	// Rotate vectors to be in front of us.
+	const float toV1x = thing.x - view.x, toV1y = thing.y - view.y; // Vectors from origin to segment ends.
+	const float ca = view.cosa, sa = view.sina, tz = toV1x * ca + toV1y * sa, tx = toV1x * sa - toV1y * ca; // Rotate vectors to be in front of us.
 
 	if (tz <= 0) return;
 
@@ -377,8 +377,8 @@ void ViewRenderer::addWallInFOV(const Seg &seg)
 		for (int i = 0; i < seg.rSector->things.size(); i++) addThing(*seg.rSector->things[i], seg);
 	}
 	
-	const float toV1x = seg.start.x - view.x, toV1y = seg.start.y - view.y, toV2x = seg.end.x - view.x, toV2y = seg.end.y - view.y;	// Vectors from origin to segment ends.
-	if (toV1x * toV2y >= toV1y * toV2x) return;	// If sin(angle) between the two (computed as dot product of V1 and normal to V2) is +ve, wall is out of view. (It's behind us)
+	const float toV1x = seg.start.x - view.x, toV1y = seg.start.y - view.y, toV2x = seg.end.x - view.x, toV2y = seg.end.y - view.y; // Vectors from origin to segment ends.
+	if (toV1x * toV2y >= toV1y * toV2x) return; // If sin(angle) between the two (computed as dot product of V1 and normal to V2) is +ve, wall is out of view. (It's behind us)
 
 	const float ca = view.cosa, sa = view.sina;
 	const float tov1z = toV1x * ca + toV1y * sa, tov2z = toV2x * ca + toV2y * sa;
@@ -393,7 +393,7 @@ void ViewRenderer::addWallInFOV(const Seg &seg)
 	const int x1 = (tov1z < -tov1x) ? 0 : distancePlayerToScreen + round(tov1x * halfRenderWidth / tov1z);
 	const int x2 = (tov2z < tov2x) ? renderWidth : distancePlayerToScreen + round(tov2x * halfRenderWidth / tov2z);
 
-    if (x1 == x2) return; // Skip same pixel wall
+	if (x1 == x2) return; // Skip same pixel wall
 	bool solid =  (!seg.lSector || seg.lSector->ceilingHeight <= seg.rSector->floorHeight || seg.lSector->floorHeight >= seg.rSector->ceilingHeight); // Handle walls and closed door
 
 	if (!solid && (seg.lSector->sky && seg.lSector->sky == seg.rSector->sky) && !seg.sidedef->middletexture.size()
@@ -404,30 +404,30 @@ void ViewRenderer::addWallInFOV(const Seg &seg)
 
 	std::list<SolidSegmentRange>::iterator f = solidWallRanges.begin(); while (x1 - 1 > f->end) ++f;
 
-    if (x1 < f->start)
-    {
-        if (x2 < f->start - 1)
-        {
-            storeWallRange(seg, x1, x2, tov1x, tov2x, tov1z, tov2z); //All of the wall is visible, so insert it
-            if (solid) solidWallRanges.insert(f, {x1, x2});
-            return;
-        }
-        storeWallRange(seg, x1, f->start - 1, tov1x, tov2x, tov1z, tov2z); // The end is already included, just update start
-        if (solid) f->start = x1;
-    }
-    
-    if (x2 <= f->end) return; // This part is already occupied
-    std::list<SolidSegmentRange>::iterator nextWall = f;
-    while (x2 >= next(nextWall, 1)->start - 1)
-    {
-        storeWallRange(seg, nextWall->end + 1, next(nextWall, 1)->start - 1, tov1x, tov2x, tov1z, tov2z); // partialy clipped by other walls, store each fragment
+	if (x1 < f->start)
+	{
+		if (x2 < f->start - 1)
+		{
+			storeWallRange(seg, x1, x2, tov1x, tov2x, tov1z, tov2z); //All of the wall is visible, so insert it
+			if (solid) solidWallRanges.insert(f, {x1, x2});
+			return;
+		}
+		storeWallRange(seg, x1, f->start - 1, tov1x, tov2x, tov1z, tov2z); // The end is already included, just update start
+		if (solid) f->start = x1;
+	}
+	
+	if (x2 <= f->end) return; // This part is already occupied
+	std::list<SolidSegmentRange>::iterator nextWall = f;
+	while (x2 >= next(nextWall, 1)->start - 1)
+	{
+		storeWallRange(seg, nextWall->end + 1, next(nextWall, 1)->start - 1, tov1x, tov2x, tov1z, tov2z); // partialy clipped by other walls, store each fragment
 		if (x2 > (++nextWall)->end) continue;
 		if (!solid) return;
 		f->end = nextWall->end;
 		solidWallRanges.erase(++f, ++nextWall);
 		return;
-    }
-    storeWallRange(seg, nextWall->end + 1, x2, tov1x, tov2x, tov1z, tov2z);
+	}
+	storeWallRange(seg, nextWall->end + 1, x2, tov1x, tov2x, tov1z, tov2z);
 	if (!solid) return;
 	f->end = x2;
 	if (nextWall != f) solidWallRanges.erase(++f, ++nextWall);
@@ -443,7 +443,7 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, float ux1, flo
 	const float sinv = view.sina, cosv = view.cosa;
 	const float seglen = seg.len;
 	const float distanceToNormal = (z1 * ux2 - ux1 * z2);
-	const float idistanceToNormal = 1.0 / distanceToNormal;	// Distance from origin to rotated wall segment
+	const float idistanceToNormal = 1.0 / distanceToNormal; // Distance from origin to rotated wall segment
 	const float zscalar = -distancePlayerToScreen * distanceToNormal;
 	const float uA = distancePlayerToScreen * (ux1 + z1) * seglen, uB = -z1 * seglen, uC = -distancePlayerToScreen * (ux2 - ux1 + z2 - z1), uD = z2 - z1;
 	const float dx = uD * idistanceToNormal, x1z = uC * idistanceToNormal + x1 * dx;
@@ -466,7 +466,7 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, float ux1, flo
 	float skyAng = x1 * dSkyAng - 2 * view.angle / M_PI;
 	
 	for (int x = x1; x <= x2; x++)
-    {
+	{
 		const float iz = 1.f / (uC + x * uD);
 		const float z = zscalar * iz;
 		const float u = (uA + x * uB) * iz + tdX;
@@ -480,7 +480,7 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, float ux1, flo
 			dv /= (b - a);
 			float v = -a * dv;
 			if (stage == 0 && !(flags & kUpperTextureUnpeg)) v = -b * dv;// top
-			if (stage == 1 && (flags & kLowerTextureUnpeg))  v = -yFloor * dv; // middle
+			if (stage == 1 && (flags & kLowerTextureUnpeg))	 v = -yFloor * dv; // middle
 			if (stage == 2 && (flags & kLowerTextureUnpeg)) v = -yCeiling * dv; // bottom
 			v += tdY;
 			for (int y = from; y < to; y++) { screenBuffer[rowlen * y + x] = lut[texture->pixel(u, v + y * dv) & 255]; }
@@ -533,8 +533,8 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, float ux1, flo
 		DrawFloor(seg.rSector->floortexture, floortop, floorClipHeight[x]);
 		DrawCeiling(seg.rSector->ceilingtexture, std::max(0, ceilingClipHeight[x]), ceilbot);
 
-        if (seg.lSector)
-        {
+		if (seg.lSector)
+		{
 			int upper = std::min((float)CurrentFloorStart, yUpper), lower = std::max(yLower, ceilingClipHeight[x] + 1.f);
 			if (seg.sidedef->middletexture.size() && midtop < midbot && yFloor > yCeiling)
 			{
@@ -542,7 +542,7 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, float ux1, flo
 				const Texture *tex = seg.sidedef->middletexture[texframe % seg.sidedef->middletexture.size()];
 				float dv = z * invRenderWidth * 2;
 				float v = -std::max(yUpper, yCeiling) * dv;
-				if (flags & kLowerTextureUnpeg)  v = tex->height -std::min(yLower, yFloor) * dv;
+				if (flags & kLowerTextureUnpeg)	 v = tex->height -std::min(yLower, yFloor) * dv;
 				int col, yoffset, texu = ((int)u) % tex->width; if (texu < 0) texu += tex->width;
 				const Patch *p;
 				if ((p = tex->getPatchForColumn(texu, col, yoffset)))
@@ -557,7 +557,7 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, float ux1, flo
 			ceilingClipHeight[x] = std::max(CurrentCeilingEnd - 1, upper);
 			floorClipHeight[x] = std::min(CurrentFloorStart + 1, lower);
 		}
-        else
+		else
 		{
 			DrawTexture(seg.sidedef->middletexture, midtop, midbot, yCeiling, yFloor, roomHeight, 1);
 			mark(x, 0, renderHeight, z);
@@ -566,10 +566,10 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, float ux1, flo
 		}
 		yUpper += dyUpper;
 		yLower += dyLower;
-        yCeiling += dyCeiling;
-        yFloor += dyFloor;
+		yCeiling += dyCeiling;
+		yFloor += dyFloor;
 		skyAng += dSkyAng;
-    }
+	}
 }
 
 
@@ -639,7 +639,7 @@ Texture::Texture(const char *_name, const uint8_t *ptr, WADLoader *wad) : name(_
 
 	for (int i = 0; i < textureData->patchCount; ++i)
 	{
-		const Patch *patch = wad->getPatch(texturePatch[i].pnameIndex);	// Get the patch
+		const Patch *patch = wad->getPatch(texturePatch[i].pnameIndex); // Get the patch
 		for (int x = std::max(texturePatch[i].dx, (int16_t)0); x < std::min(width, texturePatch[i].dx + patch->width); x++)
 		{
 			if (cols[x].patch)	// This column already has something in

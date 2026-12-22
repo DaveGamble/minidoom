@@ -75,7 +75,7 @@ protected:
 class ViewRenderer
 {
 public:
-    ViewRenderer(int renderXSize, int renderYSize, const char *wadname, const char *mapName);
+	ViewRenderer(int renderXSize, int renderYSize, const char *wadname, const char *mapName);
 	~ViewRenderer();
 
 	void render(uint8_t *pScreenBuffer, int iBufferPitch);
@@ -103,7 +103,7 @@ protected:
 	bool isPointOnLeftSide(const Viewpoint &v, int node) const;
 	
 	void renderBSPNodes(int iNodeID);
-    void storeWallRange(const Seg &seg, int x1, int x2, float ux1, float ux2, float z1, float z2);
+	void storeWallRange(const Seg &seg, int x1, int x2, float ux1, float ux2, float z1, float z2);
 	void addWallInFOV(const Seg &seg);
 	void addThing(const Thing &thing, const Seg &seg);
 	void mark(int x, int from, int to, float z) { if (to >= from) renderMarks[x].push_back({from, to, z}); }
@@ -123,8 +123,8 @@ protected:
 	int renderWidth, renderHeight, halfRenderWidth, halfRenderHeight, distancePlayerToScreen;
 	float invRenderWidth, invRenderHeight;
 	std::vector<std::vector<renderMark> > renderMarks;
-    std::list<SolidSegmentRange> solidWallRanges;
-    std::vector<int> floorClipHeight, ceilingClipHeight;
+	std::list<SolidSegmentRange> solidWallRanges;
+	std::vector<int> floorClipHeight, ceilingClipHeight;
 	std::vector<std::vector<renderLater> > renderLaters;
 	uint8_t lights[34][256], *screenBuffer;
 	int rowlen, frame {0}, texframe {0}, pal[256];

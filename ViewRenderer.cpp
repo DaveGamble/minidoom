@@ -1,7 +1,6 @@
 // The tables of line types, things and animated textures are based on The Unofficial Doom Specs v1.666 (1994) by Matt Fell. (UDS in the comments below)
 #include "ViewRenderer.hpp"
 #include <cassert>
-#include <algorithm>
 #include <ctype.h>
 #include <limits.h>
 #include <stdio.h>

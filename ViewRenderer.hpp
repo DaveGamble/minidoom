@@ -83,6 +83,7 @@ public:
 	void rotateBy(float dt);
 	void moveBy(float fwd, float side);
 	void updatePitch(float dp);
+	void use();
 	bool didLoadOK() const {return didload;}
 
 protected:
@@ -101,7 +102,7 @@ protected:
 	void updatePlayerSubSectorHeight();
 	
 	void findLinesInBox(int n, float x1, float y1, float x2, float y2, std::vector<const Linedef*>& out) const;
-	void trigger(const Linedef *l);
+	void trigger(const Linedef *l, bool used);
 	void updateSector(Sector &s);
 	Sector *sectorAt(const Viewpoint &v) const;
 	bool isPointOnLeftSide(const Viewpoint &v, int node) const;

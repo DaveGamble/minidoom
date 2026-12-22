@@ -2,13 +2,14 @@
 #include <cassert>
 #include <algorithm>
 #include <ctype.h>
-#define _USE_MATH_DEFINES 
+#define _USE_MATH_DEFINES
 #include <math.h>
 #ifdef WIN32
 #define strncasecmp(a,b,c) _strnicmp(a,b,c)
 #endif
 
 const float light_depth = 0.025, sector_light_scale = -0.125, light_offset = 15;
+const float player_height = 56;
 
 ViewRenderer::ViewRenderer(int renderXSize, int renderYSize, const char *wadname, const char *mapName)
 : renderWidth(renderXSize)
@@ -84,7 +85,12 @@ ViewRenderer::ViewRenderer(int renderXSize, int renderYSize, const char *wadname
 	
 	auto addLinedef = [](Linedef &l, Sidedef *s) { if (s && s->sector) s->sector->linedefs.push_back(&l); };
 	for (int i = 0; i < linedefs.size(); i++) { addLinedef(linedefs[i], linedefs[i].rSidedef); addLinedef(linedefs[i], linedefs[i].lSidedef); }
-	for (Linedef &l : linedefs) if (l.type && l.tag) for (Sector &s : sectors) if (s.tag == l.tag) l.targets.push_back(&s);
+	for (Linedef &l : linedefs)
+	{
+		const bool door = l.type == 1 || (l.type >= 26 && l.type <= 28) || (l.type >= 31 && l.type <= 34);	// Doors you open by hand: the target is just the sector behind the line.
+		if (door) { if (l.lSidedef) l.targets.push_back(l.lSidedef->sector); }
+		else if (l.type && l.tag) for (Sector &s : sectors) if (s.tag == l.tag) l.targets.push_back(&s);
+	}
 	for (Sector &s : sectors)
 	{
 		if (!s.type) continue;	// Skip these.
@@ -205,7 +211,8 @@ void ViewRenderer::moveBy(float fwd, float side)
 				if (l->lSidedef && l->rSidedef && !(l->flags & 1))	// Can we ignore this because it's effectively a step?
 				{
 					const Sector *here = (right ? l->rSidedef : l->lSidedef)->sector, *there = (right ? l->lSidedef : l->rSidedef)->sector;
-					if (there->floorHeight - std::max(floorHere, (float)here->floorHeight) <= maxStepUp) continue;	// Can walk over this one.
+					const float floor = std::max(floorHere, (float)here->floorHeight), ceiling = std::min(here->ceilingHeight, there->ceilingHeight);
+					if (there->floorHeight - floor <= maxStepUp && ceiling - std::max(floor, (float)there->floorHeight) >= player_height) continue;	// Can step over this one, and fit under it.
 				}
 
 				worst = allowedSq - bSq; outx = bx; outy = by; outSq = bSq;
@@ -233,11 +240,39 @@ void ViewRenderer::moveBy(float fwd, float side)
 	}
 
 	// Process triggers!
-	for (const Linedef *l : triggers) trigger(l);
+	for (const Linedef *l : triggers) trigger(l, false);
 }
 
-void ViewRenderer::trigger(const Linedef *l)
+void ViewRenderer::use()
 {
+	const float reach = 64, mx = view.cosa * reach, my = view.sina * reach;	// An arm's length in front of us.
+	std::vector<const Linedef *> nearby;
+	findLinesInBox((int)nodes.size() - 1, std::min(view.x, view.x + mx), std::min(view.y, view.y + my), std::max(view.x, view.x + mx), std::max(view.y, view.y + my), nearby);
+
+	const Linedef *nearest = nullptr;
+	float nearestT = 1;
+	bool nearestRight = false;
+	for (const Linedef *l : nearby)
+	{
+		const float lx = l->end.x - l->start.x, ly = l->end.y - l->start.y, vx = view.x - l->start.x, vy = view.y - l->start.y;
+		const float from = vx * ly - vy * lx, to = from + mx * ly - my * lx;	// Which side is each end of our reach on?
+		if ((from >= 0) == (to >= 0) || (vx * my >= vy * mx) == ((vx - lx) * my >= (vy - ly) * mx)) continue;	// Doesn't touch the line.
+		if (!l->type && l->lSidedef && l->rSidedef)	// Can we reach through it?
+		{
+			const Sector *a = l->lSidedef->sector, *b = l->rSidedef->sector;
+			if (std::min(a->ceilingHeight, b->ceilingHeight) > std::max(a->floorHeight, b->floorHeight)) continue;
+		}
+		const float t = from / (from - to);	// How far along our reach.
+		if (t < nearestT) { nearestT = t; nearest = l; nearestRight = from >= 0; }
+	}
+	if (nearest && nearestRight) trigger(nearest, true);	// Only works from the front.
+}
+
+void ViewRenderer::trigger(const Linedef *l, bool used)
+{
+	const bool walkover = l->type == 2 || l->type == 36 || l->type == 88 || l->type == 90;
+	if (used == walkover) return;	// Walked over a switch, or poked at a walkover.
+
 	for (Sector *s : l->targets)
 	{
 		// What's next door?
@@ -253,10 +288,14 @@ void ViewRenderer::trigger(const Linedef *l)
 		auto start = [](Motion &m, Motion next) { if (!m.speed) m = next; };	// If it's already on the move, leave it be.
 		switch (l->type)
 		{
-			case 88: start(s->floor, {lowFloor, s->floorHeight, 2, 180}); break;	// Lift: down, wait, back up.
+			case 62: case 88: start(s->floor, {lowFloor, s->floorHeight, 2, 180}); break;	// Lift: down, wait, back up.
 			case 36: start(s->floor, {highFloor + 8, highFloor + 8, 2, 0}); break;	// Floor drops and stays.
-			case 2: start(s->ceiling, {lowCeiling - 4, lowCeiling - 4, 1, 0}); break;	// Door opens and stays.
-			case 90: start(s->ceiling, {lowCeiling - 4, s->floorHeight, 1, 257}); break;	// Door opens, waits, closes.
+			case 1: case 26: case 27: case 28:	// Door by hand. If it's open or opening, shut it.
+				if (s->ceiling.speed && s->ceiling.to != s->ceiling.back) s->ceiling.to = s->ceiling.back;
+				else s->ceiling = {lowCeiling - 4, s->floorHeight, 1, 257};
+				break;
+			case 2: case 31: case 32: case 33: case 34: case 103: start(s->ceiling, {lowCeiling - 4, lowCeiling - 4, 1, 0}); break;	// Door opens and stays.
+			case 63: case 90: start(s->ceiling, {lowCeiling - 4, s->floorHeight, 1, 257}); break;	// Door opens, waits, closes.
 		}
 	}
 }
@@ -273,7 +312,8 @@ void ViewRenderer::updateSector(Sector &s)
 		else m.to = m.back;	// Head home.
 	};
 	move(s.floorHeight, s.floor);
-	move(s.ceilingHeight, s.ceiling);
+	const bool onHead = s.ceiling.to < s.ceilingHeight && s.ceilingHeight - s.ceiling.speed < s.floorHeight + player_height && sectorAt(view) == &s;
+	if (!onHead) move(s.ceilingHeight, s.ceiling);	// Don't shut the door on Doomguy.
 
 	if (s.type == 2 || s.type == 4 || s.type == 12) s.lightlevel = ((frame % 60) < 30) ? s.maxlightlevel : s.minlightlevel;
 	if (s.type == 3 || s.type == 13) s.lightlevel = ((frame % 120) < 60) ? s.maxlightlevel : s.minlightlevel;

@@ -414,9 +414,9 @@ void ViewRenderer::render(uint8_t *pScreenBuffer, int iBufferPitch)
 		if (!m.speed) return;
 		if (height != m.to)
 		{
-			m.part += m.speed;
-			const int units = m.part;	// Heights are whole numbers, so save up until there's a whole one to move.
-			m.part -= units;
+			m.fraction += m.speed;
+			const int units = m.fraction;	// Heights are whole numbers, so save up until there's a whole one to move.
+			m.fraction -= units;
 			height = (height < m.to) ? std::min(height + units, m.to) : std::max(height - units, m.to);
 		}
 		else if (m.to == m.back)	// Arrived for good.

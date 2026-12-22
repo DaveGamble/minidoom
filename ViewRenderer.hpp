@@ -38,7 +38,7 @@ struct Flat
 	uint8_t pixel(int u, int v) const { return data[(64 * v + (u & 63)) & 4095]; }
 	const char *name; const uint8_t *data;
 };
-struct Motion { int to, back, wait; float speed, part; const struct Sector *becomes; };
+struct Motion { int to, back, wait; float speed, fraction; const struct Sector *becomes; };
 struct Thing { int16_t x, y; uint16_t angle, type, flags; std::vector<const Patch *> imgs; int attr; };
 struct Vertex { int16_t x, y; };
 struct Sector { int16_t floorHeight, ceilingHeight; std::vector<const Flat *> floortexture, ceilingtexture; uint16_t lightlevel, maxlightlevel, minlightlevel, type, tag; const Texture *sky; std::vector<struct Linedef*> linedefs; std::vector<Thing *> things; bool thingsThisFrame; Motion floor, ceiling; };

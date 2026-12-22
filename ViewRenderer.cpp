@@ -590,29 +590,12 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 			}
 		};
 
-		auto DrawFloor = [&](const std::vector<const Flat *> &flats, int from, int to) {
+		auto drawFlat = [&](const std::vector<const Flat *> &flats, int from, int to, float height) {
 			const Flat *flat = flats[texframe % flats.size()];
-			from = std::max((int)horizon, from);
-			to = std::min(to, renderHeight);
 			for (int i = from; i < to; i++)
 			{
-				float z = vG / std::max(i - horizon, 0.1f);
+				const float z = distancePlayerToScreen * height / std::max(fabsf(i - horizon), 0.1f);
 				screenBuffer[i * rowlen + x] = lit(z)[flat->pixel(z * (vA + vB * x) + vC, z * (vD + vE * x) + vF)];
-			}
-		};
-
-		auto DrawCeiling = [&](const std::vector<const Flat *> &flats, int from, int to) {
-			if (seg.rSector->sky)	DrawSky(seg.rSector->sky, from, to);
-			else
-			{
-				const Flat *flat = flats[texframe % flats.size()];
-				from = std::max(0, from);
-				to = std::min(to, (int)horizon);
-				for (int i = from; i < to; i++)
-				{
-					float z = vH / (horizon - i);
-					screenBuffer[i * rowlen + x] = lit(z)[flat->pixel(z * (vA + vB * x) + vC, z * (vD + vE * x) + vF)];
-				}
 			}
 		};
 				
@@ -622,8 +605,9 @@ void ViewRenderer::storeWallRange(const Seg &seg, int x1, int x2, bool solid, fl
 		int ceilbot = std::min(CurrentCeilingEnd, CurrentFloorStart), floortop = std::max(CurrentFloorStart, ceilingClipHeight[x]);
 		int midtop = std::max(std::max(0, ceilbot), ceilingClipHeight[x]), midbot = std::min(floortop, renderHeight);
 		
-		DrawFloor(seg.rSector->floortexture, floortop, floorClipHeight[x]);
-		DrawCeiling(seg.rSector->ceilingtexture, std::max(0, ceilingClipHeight[x]), ceilbot);
+		drawFlat(seg.rSector->floortexture, std::max((int)horizon, floortop), std::min(floorClipHeight[x], renderHeight), (view.z - seg.rSector->floorHeight));
+		if (seg.rSector->sky)	DrawSky(seg.rSector->sky, std::max(0, ceilingClipHeight[x]), ceilbot);
+		else drawFlat(seg.rSector->ceilingtexture, std::max(0, ceilingClipHeight[x]), std::min(ceilbot, (int)horizon), (seg.rSector->ceilingHeight - view.z));
 
 		if (seg.lSector)
 		{

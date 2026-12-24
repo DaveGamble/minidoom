@@ -34,12 +34,7 @@ int main(int argc, char* argv[])
 		float mscalar = moveSpeed;
 		const Uint8* keyStates = SDL_GetKeyboardState(NULL);
 		if (keyStates[SDL_SCANCODE_LSHIFT] || keyStates[SDL_SCANCODE_RSHIFT]) mscalar *= 3;
-		if (keyStates[SDL_SCANCODE_W]) engine.moveBy(mscalar, 0);
-		if (keyStates[SDL_SCANCODE_A]) engine.moveBy(0, -mscalar);
-		if (keyStates[SDL_SCANCODE_D]) engine.moveBy(0, mscalar);
-		if (keyStates[SDL_SCANCODE_S]) engine.moveBy(-mscalar, 0);
-//		if (keyStates[SDL_SCANCODE_Q]) engine.rotateBy(0.1875f * rotateSpeed);
-//		if (keyStates[SDL_SCANCODE_E]) engine.rotateBy(-0.1875f * rotateSpeed);
+		engine.moveBy(mscalar * (keyStates[SDL_SCANCODE_W] - keyStates[SDL_SCANCODE_S]), mscalar * (keyStates[SDL_SCANCODE_D] - keyStates[SDL_SCANCODE_A]));
 		
 		void *pixels; int pitch;
 		if (!SDL_LockTexture(texture, NULL, &pixels, &pitch))

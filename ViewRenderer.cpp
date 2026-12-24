@@ -209,7 +209,7 @@ void ViewRenderer::findLinesInBox(int n, float x1, float y1, float x2, float y2,
 
 void ViewRenderer::moveBy(float fwd, float side)
 {
-	constexpr float radius = 16, skin = 1.f / 32, maxStepUp = 24, maxMove = 4;
+	constexpr float radius = 16, skin = 1.002f, maxStepUp = 24, maxMove = 4;
 	const float dx = fwd * view.cosa + side * view.sina, dy = fwd * view.sina - side * view.cosa;
 	const float len = fabs(fwd) + fabs(side), reach = len + radius * 2;
 	if (len == 0) return;
@@ -264,7 +264,7 @@ void ViewRenderer::moveBy(float fwd, float side)
 				break;
 			}
 			if (outSq == 0) break;	// Dead on the line, so there's no way out to follow. Stay put.
-			const float push = (outSq < 0 ? -1 : 1) * (sqrtf(worst + outSq) + skin) / sqrtf(fabsf(outSq)) - 1;	// Stretch b until it's long enough. -ve flips it to the other side.
+			const float push = (outSq < 0 ? -1 : 1) * sqrtf((worst + outSq) / fabsf(outSq)) * skin - 1;	// Stretch b until it's long enough. -ve flips it to the other side.
 			x += outx * push;
 			y += outy * push;
 		}
